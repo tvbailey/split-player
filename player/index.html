@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Split Player - Split Player</title>
+<meta name="claude:search" content="Split Player, a practice mixer for learning the vocal harmony parts of a song. Each part (lead vocal, each harmony, clean-tone versions of each, the accompaniment, and a click that follows the player's beat) has its own volume slider and mute button, a loop for drilling a phrase, a count-in before playing, a scrolling note view like a piano roll, and, when supplied, the chord to play now and next. Night-blue, starry look; works on a phone.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f1b33;--deep:#0a1326;--panel:#16264a;--line:#2a3d68;--ink:#f3efe6;--dim:#aab6d3;--low:#6fb3ff;--high:#ff8fb1;--lowc:#a9d0ff;--highc:#ffc2d4;--middle:#c9a6ff;--middlec:#e2d0ff;--mel:#f3efe6;--gtr:#9fe0c9;--clk:#ffd27a;--ldg:#ffb074;--own:#e7a0e0;--bas:#7fd8e8;--drm:#d9c79a;--pno:#c3e08a;--oth:#9fb0d6;--sp1:#f29c8c;--sp2:#8fd6a8;--sp3:#d3b6ff;--acc:#ffd9e6;--rule:255,255,255;--mark:255,217,230;--pen:243,239,230;--face:Fraunces,Georgia,serif;--body:Inter,sans-serif}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+header{background:radial-gradient(1200px 300px at 70% -40%,#24407a,transparent),var(--deep);position:relative;overflow:hidden}
+header h1{font:600 clamp(32px,6vw,48px)/1.05 Fraunces,Georgia,serif;margin:0 0 6px}
+header p{margin:0;color:var(--dim);max-width:62ch}
+.stars{position:absolute;inset:0;pointer-events:none;opacity:.7}
+.chordbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin-bottom:10px}
+.chordbar .capo{background:var(--ink);color:var(--deep);font-weight:600;border-radius:999px;padding:4px 12px;font-size:14px}
+.chordbar .now{font-size:18px;color:var(--dim)}
+.chordbar .now b{font:600 clamp(34px,7vw,48px)/1 Fraunces,Georgia,serif;color:var(--acc);margin-left:6px;vertical-align:-4px}
+.chordbar .nxt{color:var(--dim)}
+.chordbar .nxt b{font:600 24px/1 Fraunces,Georgia,serif;color:var(--ink);margin-left:4px}
+.chordbar small{font-size:14px}
+.chordbar .sec{margin-left:auto;color:var(--dim);font-size:14px}
+#editor,#pEdit{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px;max-width:560px}
+#editor button,#pEdit button{background:var(--deep);padding:0 6px;font-size:14px}#editor button:disabled,#pEdit button:disabled{opacity:.4;cursor:default}
+.which{display:grid;grid-template-columns:48px 1fr 48px;gap:8px;align-items:center;text-align:center}.which button{font-size:22px!important}
+.which b{display:block;font:600 30px/1.1 Fraunces,Georgia,serif;color:var(--acc);overflow-wrap:anywhere}.which small{color:var(--dim);font-size:14px}
+#eChips,#pNames{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}#eChips button{min-width:52px;padding:0 12px;font-size:16px}#pNames button{padding:0 12px}:is(#eChips,#pNames) button[aria-pressed=true]{background:var(--ink);color:var(--deep)}
+.typed{display:grid;grid-template-columns:1fr 72px;gap:8px;margin-bottom:12px}
+#eName,#pName{font:16px Inter,sans-serif;color:var(--ink);background:var(--deep);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 12px}#eName::placeholder,#pName::placeholder{color:var(--dim)}
+:is(#editor,#pEdit) .three{max-width:none;margin-bottom:8px}#eAll,#pAll{width:100%}#eSay,#pSay{color:var(--acc);font-size:14px;margin:8px 0 0;min-height:1.5em}
+#words{background:var(--deep);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+#lines{position:relative;height:clamp(230px,42vh,440px);overflow-y:auto;overscroll-behavior:contain;padding:10px 6px}
+#lines button{display:block;width:100%;min-height:40px;padding:6px 10px;background:none;border:0;border-radius:8px;text-align:left;font-weight:500;font-size:18px;line-height:1.35;color:var(--dim);overflow-wrap:anywhere}
+#lines button.guess{font-style:italic}#lines button.on{background:var(--panel);color:var(--ink);font-weight:600}
+#lines h3{font:600 13px/1.2 Inter,sans-serif;color:var(--clk);margin:14px 10px 4px}#lines div{height:14px}
+#words.fixing{border-color:var(--clk)}
+.wtools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}.wtools button{font-size:14px;padding:0 14px}.wtools button:disabled{opacity:.45;cursor:default}
+#wSay,#wHow{color:var(--dim);font-size:14px;margin:8px 0 0}#wSay{color:var(--acc)}
+#wText{display:block;width:100%;height:clamp(200px,36vh,380px);font:16px/1.5 Inter,sans-serif;color:var(--ink);background:var(--deep);border:1px solid var(--line);border-radius:14px;padding:12px;resize:vertical}#wText::placeholder{color:var(--dim)}
+#wText:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#roll{display:block;width:100%;height:clamp(220px,38vh,340px);background:var(--deep);border-radius:14px;border:1px solid var(--line)}
+.transport{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+button{font:600 15px Inter,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 16px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.on{background:#2b4a8a;border-color:#5b7fc7}
+#play{background:var(--ink);color:var(--deep);border:0}
+#clk{min-width:104px}#clk.on{border-color:var(--clk);color:var(--clk)}
+#time{font-variant-numeric:tabular-nums;color:var(--dim)}
+#seek{margin:0;flex:1}
+input[type=range]{accent-color:var(--acc);height:44px}
+h2{font:600 22px/1.2 Fraunces,Georgia,serif;margin:0 0 12px}
+.tracks{display:grid;gap:10px}
+.trk{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 3.2em 44px 44px;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-left:6px solid var(--c);border-radius:12px;padding:4px 10px 4px 12px}
+.trk b{display:block;font-weight:600;line-height:1.2}
+.trk small{color:var(--dim);font-size:13px}
+.trk output{font-variant-numeric:tabular-nums;color:var(--dim);text-align:right;font-size:14px}
+.trk button{padding:0;width:44px;font-size:13px}
+.trk.muted :is(.nm,input,output){opacity:.5}
+.trk button.on{background:var(--ink);border-color:var(--ink);color:var(--deep)}
+.trk .m.on{background:#ffd27a;border-color:#ffd27a}
+.dock{position:sticky;bottom:0;z-index:2;background:var(--deep);border-top:1px solid var(--line);padding-block:10px;padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.dock .transport{margin:0 auto;display:grid;grid-template-columns:1fr 1fr 1.2fr 1fr;gap:8px;max-width:520px}.dock button{padding:0 6px}
+.where{display:flex;align-items:center;gap:12px;margin-top:4px}
+.speed{display:flex;align-items:center;margin-bottom:12px}.speed span{color:var(--dim);font-size:14px;width:56px}
+.speed button{min-width:44px;padding:0 10px;font-variant-numeric:tabular-nums}
+.speed button:nth-of-type(1){border-radius:12px 0 0 12px}
+.speed button:nth-of-type(2){border-radius:0;border-inline:0;min-width:112px}
+.speed button:nth-of-type(3){border-radius:0 12px 12px 0}
+.speed button:disabled{color:var(--line)}
+@media(max-width:560px){header.band{padding-block:14px}header p{display:none}
+.trk{grid-template-columns:minmax(0,1fr) 44px 44px;row-gap:0;padding-block:4px 6px}.trk .nm{grid-column:1/2}.trk .nm small{display:none}.trk.lists .nm small{display:block;line-height:1.3;padding-bottom:4px}
+.trk .nm{order:1;padding-top:4px}.trk output{order:2;grid-column:2/4;padding-right:4px}.trk input{order:3}.trk .s{order:4}.trk .m{order:5}
+#time{font-size:13px}#roll{height:190px}.dock button{font-size:14px}}
+.pbar{display:flex;align-items:center;gap:8px;margin-top:4px}.pbar>button{flex:none}#pLoop{font-size:14px;padding:0 12px}#pLoop:disabled{opacity:.45;cursor:default}
+#pChips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:0 1 auto;padding:4px 0}#pChips::-webkit-scrollbar{display:none}
+#pChips button{flex:none;font-size:14px;padding:0 12px;border-radius:999px;background:none;color:var(--dim)}#pChips button[aria-current=true]{background:#2b4a8a;border-color:#5b7fc7;color:var(--ink)}
+#pEdit{margin-top:8px}#climb{margin:8px 0 0;font-size:14px}#sSay{color:var(--dim);font-size:14px;margin:0 0 10px}#sSay:empty{display:none}
+.note{color:var(--dim);font-size:14px;max-width:70ch;margin:18px 0 0}
+#status{color:var(--acc);font-size:14px;margin-top:8px;min-height:1.5em}
+.fold{display:flex;align-items:center;gap:12px;margin-top:10px}
+.fold.first{margin:0 0 8px;justify-content:space-between}
+.views{display:flex;gap:6px}.views button{font-size:14px;padding:0 14px}
+#lanes{display:block;width:100%;background:var(--deep);border-radius:14px;border:1px solid var(--line);cursor:pointer}
+.fold span,#loopTxt,#pick p{color:var(--dim);font-size:14px}
+.opener{display:inline-flex;align-items:center;gap:10px;min-height:44px;font-size:14px;background:none;border-color:transparent;padding:0;color:var(--dim)}
+.opener::after{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+.opener[aria-expanded=true]::after{transform:translateY(2px) rotate(225deg)}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:420px}
+.three button{padding:0 4px;font-size:14px}
+#loopTxt{margin-top:6px}
+.lvl{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.lvl button{min-height:44px;font-size:14px}.lvl button:disabled{opacity:.45;cursor:default}
+.mixhead{justify-content:space-between;margin:0 0 8px}.mixhead h2{margin:0}
+#pick{margin-bottom:14px}#pick p{margin:0 0 10px}
+#chips{display:flex;flex-wrap:wrap;gap:8px}
+#full{margin:10px 0 4px}#full:disabled{opacity:.5}
+#chips button{border-radius:999px;font-size:14px;padding:0 14px;color:var(--dim);background:none}
+#chips button[aria-pressed=true]{background:#2b4a8a;border-color:#5b7fc7;color:var(--ink)}
+#clean{border-top:1px solid var(--line);margin:16px 0;padding-top:14px}#clean p{color:var(--dim);font-size:14px;margin:8px 0;max-width:62ch}
+#clean .wtools button.go{background:var(--ink);color:var(--deep);border:0}
+.fixes{display:grid;gap:8px;margin:10px 0}.fix.on small{color:var(--acc)}#cEnd small{color:var(--dim);font-size:14px;flex:1 1 180px}
+.fix{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.fix.on{border-color:var(--acc)}
+.fix b{display:block;line-height:1.3;overflow-wrap:anywhere}.fix small{display:block;color:var(--dim);font-size:14px;margin:2px 0 8px}
+.fix div{display:flex;gap:8px}.fix button{background:var(--deep);font-size:14px;padding:0 14px}.fix button:disabled{opacity:.45;cursor:default}
+.loop{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.loop span{color:var(--dim);font-size:14px}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="one.css" rel="stylesheet">
+<script src="inapp.js"></script>
+<script src="notefix.js"></script>
+<script src="staff.js"></script>
+<script src="one.js"></script>
+</head>
+<body>
+<header class="band">
+<svg class="stars" id="stars" aria-hidden="true"></svg>
+<div class="wrap" style="position:relative">
+<h1>Split Player</h1>
+<p>Turn any part up or down, hear one on its own, slow it down without changing the key, or loop a phrase.</p>
+</div>
+</header>
+
+<main class="band">
+<div class="wrap">
+<div class="chordbar" aria-live="off">
+<span class="capo" id="capo" hidden></span>
+<span class="now" id="chNowWrap" hidden>Now <b id="chNow"></b></span>
+<span class="nxt" id="chNextWrap" hidden>Next <b id="chNext">–</b> <small id="chIn"></small></span>
+<button id="edit" class="opener" aria-expanded="false" aria-controls="editor" hidden>Change a chord</button>
+<span class="sec" id="chSec"></span>
+</div>
+<div id="editor" hidden>
+<div class="which"><button id="ePrev" aria-label="Previous chord">‹</button><div aria-live="polite"><b id="eWhat"></b><small id="eWhen"></small></div><button id="eNext" aria-label="Next chord">›</button></div>
+<div id="eChips" role="group" aria-label="Chord names"></div>
+<div class="typed"><input id="eName" type="text" placeholder="Another, like F#m7" aria-label="Another chord" maxlength="24" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" enterkeyhint="done"><button id="eSet">Use it</button></div>
+<div class="three"><button id="eHear">Hear it</button><button id="eEarlier">Start earlier</button><button id="eLater">Start later</button></div>
+<div class="three"><button id="eAdd">Add chord</button><button id="eDrop">Remove</button><button id="eUndo">Undo</button></div>
+<button id="eAll">Go back to the computer's chords</button>
+<p id="eSay" role="status"></p>
+</div>
+<div class="fold first"><button id="disp" class="opener" aria-expanded="true" aria-controls="screen">Display</button>
+<div class="views" id="views" role="group" aria-label="What the display shows"><button id="seeNotes">Notes</button><button id="seeTracks">Tracks</button><button id="seeWords">Lyrics</button></div></div>
+<div id="screen">
+<canvas id="roll" role="img" aria-label="Scrolling note view: each harmony and the lead vocal in its own color, the line marks now"></canvas>
+<canvas id="lanes" role="img" aria-label="Track view: where each track has sound across the whole song. Tap to jump there; the position slider below does the same" hidden></canvas>
+<div id="wordsBox" hidden>
+<div id="wShow">
+<div id="words"><div id="lines" tabindex="-1"></div></div>
+<div class="wtools"><button id="wFix" aria-pressed="false">Fix timing</button><button id="wUndo" hidden>Undo</button><button id="wClear" hidden>Clear my taps</button><button id="wEdit">Edit lyrics</button></div>
+</div>
+<div id="wPaste" hidden>
+<textarea id="wText" placeholder="Paste the lyrics here" aria-label="Lyrics" spellcheck="false" autocomplete="off"></textarea>
+<div class="wtools"><button id="wSave">Save lyrics</button><button id="wFind" hidden>Find lyrics</button><button id="wCancel">Cancel</button></div>
+</div>
+<p id="wHow"></p><p id="wSay" role="status"></p>
+</div>
+</div>
+<div class="where"><input type="range" id="seek" min="0" max="180" step="0.1" value="0" aria-label="Position in song"><span id="time">0:00 / 0:00</span></div>
+<div id="parts" hidden>
+<div class="pbar"><button id="pLoop" aria-pressed="false" aria-label="Loop this section">Loop</button><div id="pChips" role="group" aria-label="Song sections: tap one to go there"></div><button id="pOpen" class="opener" aria-expanded="false" aria-controls="pEdit">Edit</button></div>
+<div id="pEdit" hidden>
+<div class="which"><button id="pPrev" aria-label="Previous section">‹</button><div aria-live="polite"><b id="pWhat"></b><small id="pWhen"></small></div><button id="pNext" aria-label="Next section">›</button></div>
+<div id="pNames" role="group" aria-label="Section names"></div>
+<div class="typed"><input id="pName" type="text" placeholder="Another name" aria-label="Another section name" maxlength="24" autocomplete="off" enterkeyhint="done"><button id="pSet">Use it</button></div>
+<div class="three"><button id="pAdd">Add here</button><button id="pEarlier">Start earlier</button><button id="pLater">Start later</button></div>
+<div class="three"><button id="pDrop">Remove</button><button id="pUndo">Undo</button></div>
+<button id="pAll">Go back to the computer's sections</button>
+<p id="pSay" role="status"></p>
+</div>
+</div>
+<div class="fold">
+<button id="more" class="opener" aria-expanded="false" aria-controls="extras">Speed, key and loop</button>
+<span id="moreTxt"></span>
+</div>
+<div id="extras" hidden>
+<div class="speed" id="speed" role="group" aria-label="Speed" hidden>
+<span>Speed</span><button id="slower" aria-label="Slower">−</button><button id="rate" aria-label="Speed, tap for full speed">100%</button><button id="faster" aria-label="Faster">+</button>
+</div>
+<div class="speed" id="key" role="group" aria-label="Key" hidden>
+<span>Key</span><button id="kDown" aria-label="Key down a half step">−</button><button id="kNow">As recorded</button><button id="kUp" aria-label="Key up a half step">+</button>
+</div>
+<div class="speed" id="fret" role="group" aria-label="Capo" hidden>
+<span>Capo</span><button id="fDown" aria-label="Capo down a fret">−</button><button id="fNow">None</button><button id="fUp" aria-label="Capo up a fret">+</button>
+</div>
+<div class="three">
+<button id="setA">Loop start</button>
+<button id="setB">Loop end</button>
+<button id="clr">Clear loop</button>
+</div>
+<div id="loopTxt">No loop set</div>
+<button id="climb" aria-pressed="false" hidden>Speed up each time around</button>
+<div class="transport">
+<button id="clk" aria-pressed="false">Click: off</button>
+<button id="cnt">Count-in: 2 bars</button>
+</div>
+</div>
+<div id="status" role="status">Loading the parts…</div>
+<div id="noslow" class="loop" hidden><span></span></div>
+</div>
+</main>
+
+<section class="band" style="background:var(--deep)">
+<div class="wrap">
+<div class="fold mixhead"><h2>Mix</h2><button id="choose" class="opener" aria-expanded="false" aria-controls="pick">Adjust mixer</button></div>
+<div id="pick" hidden>
+<p>Tap the parts you want on their own fader. The rest play together as "Everything else."</p>
+<div id="chips"></div>
+<button id="full">Restore the full mix</button>
+<div id="clean">
+<button id="cAsk">Clean up the separation</button>
+<div id="cSure" hidden>
+<p>A listener checks every track for sounds that landed on the wrong one. This sends the song's tracks to Google's Gemini and costs about 50 cents. The laptop does the work, so it has to be on with the Claude app open. Nothing moves until you say so.</p>
+<div class="wtools"><button id="cYes" class="go">Send the tracks</button><button id="cNo">Not now</button></div>
+</div>
+<p id="cSay" role="status"></p>
+<div id="cList" class="fixes"></div>
+<div class="wtools" id="cEnd" hidden><button id="cDone" class="go">Done</button><small>Clears this list. What you moved is saved and stays moved.</small></div>
+<p id="cKept" role="status"></p>
+<button id="cUsed" class="opener" aria-expanded="false" aria-controls="cOld" hidden></button>
+<div id="cOld" class="fixes" hidden></div>
+</div>
+</div>
+<div class="lvl"><button id="levels">Reset levels</button><button id="keepMix" hidden>Save this mix</button></div>
+<p id="sSay" role="status"></p>
+<div class="tracks" id="tracks"></div>
+<p class="note" id="note">The harmony parts are pulled out of the recording, so a faint ghost of the other singing is still in each one. The clean-tone parts are the same notes played back as a plain tone, easier to pick out but without the words. The lead vocal is approximate and may carry a little of the accompaniment. The click follows the player on the recording, speeding up and slowing down with it, with a higher click on beat 1. When the click is up, Play counts you in first (the Count-in button sets 2 bars, 1 bar or none).</p>
+</div>
+</section>
+
+<div class="dock">
+<div class="wrap">
+<div class="transport">
+<button id="top">To start</button>
+<button id="back">Back 5 s</button>
+<button id="play" disabled>Loading…</button>
+<button id="fwd">Fwd 5 s</button>
+</div>
+</div>
+</div>
+
+<script src="keep.js"></script>
+<script src="chords.js"></script>
+<script src="lyrics.js"></script>
+<script src="fixes.js"></script>
+<script src="keys.js"></script>
+<script src="sections.js"></script>
+<script src="wav.js"></script>
+<script>
+(async()=>{
+const $=id=>document.getElementById(id);
+const fmt=s=>{s=Math.max(0,s);return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')};
+const getJSON=async f=>{try{const r=await fetch(f,{cache:'no-cache'});return r.ok?await r.json():null}catch(e){return null}};
+
+// stars
+{const sv=$('stars');let h='';for(let i=0;i<70;i++){const x=(i*137.5)%100,y=(i*61.7)%100,r=(i%5===0)?1.6:0.8;h+=`<circle cx="${x}%" cy="${y}%" r="${r}" fill="#fff" opacity="${0.3+(i%7)/10}"/>`}sv.setAttribute('width','100%');sv.setAttribute('height','100%');sv.innerHTML=h}
+
+const SONG=await getJSON('song.json');
+if(!SONG){$('status').textContent='Could not load song.json';return}
+// tracks the clean-up can add, out of sight until one is used
+const click_=SONG.tracks.findIndex(t=>t.id==='click'),spare=Fixes.SPARE.map((id,i)=>({id,name:'New track',sub:'',c:'--sp'+(i+1),def:80,spare:true}));
+const TR=[...SONG.tracks.slice(0,click_<0?undefined:click_),...spare,...(click_<0?[]:SONG.tracks.slice(click_))],PB=SONG.per_bar||4,PICK=SONG.pickup||0;
+if(SONG.note)$('note').textContent=SONG.note;
+const KEY='harmony-mixer-'+SONG.slug;
+if(window.INAPP){document.title=SONG.title;document.querySelector('h1').textContent=SONG.title}      // in the app one page serves every song
+let saved={};try{saved=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+// parts the player does not want on their own slider follow the last one, which is then called "Everything else"
+const REST=TR.some(t=>t.id==='other')?'other':'rest';
+const ROWS=REST==='other'?TR:[...TR.filter(t=>t.id!=='click'),{id:'rest',name:'Everything else',sub:'the parts you turned off',c:'--oth',def:80},...TR.filter(t=>t.id==='click')];
+const inRest={},unused=t=>!!t.spare&&!buf[t.id];
+TR.forEach(t=>{if(t.id!=='click'&&t.id!==REST&&saved.rest?.includes?.(t.id))inRest[t.id]=true});
+const ctl=id=>inRest[id]?REST:id;
+const vol={},mute={},buf={};
+ROWS.forEach(t=>{vol[t.id]=saved.vol?.[t.id]??t.def;mute[t.id]=!!saved.mute?.[t.id]});
+// a look (none is needed) can draw a view its own way; S is what it may read
+const LOOK=window.LOOK||{};
+const S={song:SONG,rows:ROWS,tracks:()=>LANES,pos:()=>pos(),dur:()=>dur,env:id=>env(id),buf:id=>buf[id],level:id=>audible(id)?vol[ctl(id)]:0,audible:id=>audible(id),shown:id=>!$('trk-'+id).hidden,
+ loop:()=>loopOn()?[A,B]:null,parts:()=>PARTS.length?SP.labels(PARTS).map((n,i)=>[...SP.span(PARTS,i,end()),n]):[],chords:()=>CH.chords||[],bars:()=>bars_(),named:n=>named(n),noteName:m=>noteName(m),
+ notes:()=>NOTES,found:()=>FOUNDNOTES,renote:()=>{renote();draw()},cleaned:n=>Fixes.notes(n,FIXES),hear:(t,m)=>hear(t,m),beats:()=>BEATS,playing:()=>playing,semis:()=>semis,home:()=>HOME,seen:()=>SEEN,spot:f=>{SPOT=f},heard:()=>HEARD&&performance.now()<HEARD.until?HEARD:null,
+ end:()=>end(),rate:()=>rate,capo:()=>capo,perBar:()=>PB,lines:()=>WL.map((l,i)=>({kind:l.kind,text:l.text,t:AT[i].t})),lineEls:()=>LEL,reworked:()=>reworked(),finds:()=>FINDS.length,sung:()=>WORDS,go:t=>{endTry();calm=0;seek(t)},loopTo:(a,b)=>{A=a;B=b;relooped()}};
+LOOK.redraw=()=>{stillKey='';ui();draw()};
+let CNT=saved.cnt??2;
+let A=saved.A??null,B=saved.B??null;
+let rate=saved.rate>=0.5&&saved.rate<=1?saved.rate:1;
+// the key, in half steps from the recording, and the capo; a song made with a capo has its chords written as the shapes for it
+const KC=KeyChange,whole=(v,lo,hi,or)=>Number.isInteger(v)&&v>=lo&&v<=hi?v:or,MADE=whole(parseInt(SONG.capo),0,11,0);
+let semis=whole(saved.semis,-KC.MOST,KC.MOST,0),capo=whole(saved.capo,0,11,MADE),HOME=0,climbing=false,climbFrom=0.7,nextUp=null;
+const by=()=>semis-capo+MADE,named=n=>KC.shift(n,by(),HOME),plain=n=>KC.shift(n,-by(),HOME+by());
+const solo={};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({vol,mute,A,B,cnt:CNT,rate,semis,capo,rest:Object.keys(inRest).filter(k=>inRest[k]),more:!$('extras').hidden,roll:!$('screen').hidden,view:VIEW}))}catch(e){}};
+
+// mixer UI
+$('tracks').innerHTML=ROWS.map(t=>`<div class="trk" id="trk-${t.id}" style="--c:var(${t.c})">
+ <div class="nm" id="n-${t.id}"><b>${t.name}</b><small>${t.sub}</small></div>
+ <input type="range" id="v-${t.id}" min="0" max="100" step="1" aria-label="${t.name} ${t.sub} volume">
+ <output id="o-${t.id}"></output>
+ ${t.id==='click'?'<span class="s"></span>':`<button class="s" id="s-${t.id}" aria-pressed="false" aria-label="Solo ${t.name} ${t.sub}">Solo</button>`}
+ <button class="m" id="m-${t.id}" aria-pressed="false" aria-label="Mute ${t.name} ${t.sub}">Mute</button></div>`).join('');
+
+let ctx,master,dur=0,gain={},src=[],playing=false,t0=0,off=0,raf=0;
+const g=v=>(v/100)**2*1.6;
+// solo: only the soloed parts sound, even a muted one; the click keeps its own switch
+const off_=id=>id!=='click'&&ROWS.some(t=>solo[t.id])?!solo[ctl(id)]:mute[ctl(id)];
+const audible=id=>vol[id]!==undefined&&!off_(id)&&vol[ctl(id)]>0;
+function applyVol(id){
+ const v=vol[id];$('v-'+id).value=v;$('trk-'+id).style.setProperty('--v',v/100);$('o-'+id).textContent=v+'%';
+ $('m-'+id).classList.toggle('on',mute[id]);$('m-'+id).setAttribute('aria-pressed',mute[id]);
+ if($('s-'+id)){$('s-'+id).classList.toggle('on',!!solo[id]);$('s-'+id).setAttribute('aria-pressed',!!solo[id])}
+ $('trk-'+id).classList.toggle('muted',!audible(id));
+ if(id==='click'){const b=$('clk'),on=audible('click');b.textContent=on?'Click: on':'Click: off';b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
+ TR.forEach(t=>{if(gain[t.id]&&ctl(t.id)===id)gain[t.id].gain.setTargetAtTime(off_(t.id)?0:g(v),ctx.currentTime,0.03)});
+ foldTxt();const plain=ROWS.every(t=>vol[t.id]===t.def&&!mute[t.id]&&!solo[t.id]);$('levels').disabled=plain;$('full').disabled=plain&&!PICK_.some(t=>inRest[t.id]&&!unused(t));
+}
+// which parts have their own slider
+const PICK_=TR.filter(t=>t.id!=='click'&&t.id!==REST);
+// the last track goes by what is in it: its own name alone, or "Everything else" and a list
+function nameRest(some){
+ const own=ROWS.find(t=>t.id===REST),name=some?'Everything else':own.name;
+ const sub=some?[REST==='other'?own.name:'',...PICK_.filter(t=>inRest[t.id]&&!unused(t)).map(t=>t.name)].filter(Boolean).join(', '):own.sub;
+ $('n-'+REST).firstElementChild.textContent=name;$('n-'+REST).lastElementChild.textContent=sub;$('trk-'+REST).classList.toggle('lists',some);
+ $('v-'+REST).setAttribute('aria-label',`${name} ${sub} volume`);
+ $('s-'+REST).setAttribute('aria-label',`Solo ${name} ${sub}`);$('m-'+REST).setAttribute('aria-label',`Mute ${name} ${sub}`);
+}
+function showParts(){
+ const some=PICK_.some(t=>inRest[t.id]&&!unused(t));nameRest(some);
+ ROWS.forEach(t=>{$('trk-'+t.id).hidden=unused(t)||!!inRest[t.id]||(t.id==='rest'&&!some)});
+ PICK_.forEach(t=>{$('p-'+t.id).hidden=unused(t);$('p-'+t.id).setAttribute('aria-pressed',!inRest[t.id])});
+ ROWS.forEach(t=>applyVol(t.id));
+}
+function foldTxt(){
+ $('moreTxt').textContent=$('extras').hidden?[rate<1?Math.round(rate*100)+'% speed':'',semis?'Key '+KC.said(semis).toLowerCase():'',loopOn()?`Loop ${fmt(A)} to ${fmt(B)}`:'',audible('click')?'Click on':''].filter(Boolean).join(', '):'';
+}
+function fold(btn,box,open){$(box).hidden=!open;$(btn).setAttribute('aria-expanded',open)}
+$('more').addEventListener('click',()=>{fold('more','extras',$('extras').hidden);foldTxt();save()});
+fold('more','extras',!!saved.more);
+const VIEWS=[['seeNotes','notes'],['seeTracks','tracks'],['seeWords','lyrics']];
+let VIEW=VIEWS.some(v=>v[1]===saved.view)?saved.view:'notes';
+function show_(open){
+ fold('disp','screen',open);$('views').hidden=!open;
+ $('roll').hidden=VIEW!=='notes';$('lanes').hidden=VIEW!=='tracks';$('wordsBox').hidden=VIEW!=='lyrics';
+ VIEWS.forEach(([b,v])=>{$(b).classList.toggle('on',VIEW===v);$(b).setAttribute('aria-pressed',VIEW===v)});
+}
+show_(saved.roll!==false);
+$('disp').addEventListener('click',()=>{show_($('screen').hidden);save();draw();wordsUI(pos(),true)});
+VIEWS.forEach(([b,v])=>$(b).addEventListener('click',()=>{VIEW=v;show_(true);save();draw();wordsUI(pos(),true)}));
+$('choose').addEventListener('click',()=>fold('choose','pick',$('pick').hidden));
+$('chips').innerHTML=PICK_.map(t=>`<button id="p-${t.id}">${t.name}${/_clean$/.test(t.id)?' ('+t.sub+')':''}</button>`).join('');
+PICK_.forEach(t=>$('p-'+t.id).addEventListener('click',()=>{inRest[t.id]=!inRest[t.id];if(inRest[t.id])solo[t.id]=false;if(!PICK_.some(x=>inRest[x.id]&&!unused(x)))solo.rest=mute.rest=false;showParts();save();draw()}));
+ROWS.forEach(t=>{
+ $('v-'+t.id).addEventListener('input',e=>{vol[t.id]=+e.target.value;applyVol(t.id);save();draw()});
+ $('m-'+t.id).addEventListener('click',()=>{mute[t.id]=!mute[t.id];applyVol(t.id);save();draw()});
+ $('s-'+t.id)?.addEventListener('click',()=>{endTry();solo[t.id]=!solo[t.id];ROWS.forEach(x=>applyVol(x.id));draw()});
+});
+// everything playing at its starting level, click off, no mute or solo; the folded tracks stay folded
+const level=()=>{endTry();ROWS.forEach(t=>{vol[t.id]=t.def;mute[t.id]=solo[t.id]=false})};
+$('levels').addEventListener('click',()=>{level();ROWS.forEach(t=>applyVol(t.id));save();draw()});
+// the same, with every part back on its own fader
+$('full').addEventListener('click',()=>{level();PICK_.forEach(t=>{inRest[t.id]=false});showParts();save();draw()});
+showParts();LOOK.begin?.(S);
+
+// audio
+function pos(){
+ if(!playing||ctx.currentTime<t0+lag)return off;
+ let p=off+(ctx.currentTime-t0-lag)*rate;
+ if(loopOn()&&p>B)p=A+((p-A)%(B-A));
+ return Math.min(p,dur);
+}
+// slowing down: every track plays slower on the same clock, then one key-keeper after the mix puts the pitch back
+let keeper=null,lag=0;
+const bent=()=>rate<1||semis!==0;
+function route(){
+ master.disconnect();
+ if(!bent()||!keeper){master.connect(ctx.destination);lag=0;return}
+ master.connect(keeper);
+ keeper.port.postMessage({rate,semis,reset:true});
+}
+let MODULE='slow.js';
+async function loadKeeper(){
+ try{await ctx.audioWorklet.addModule(MODULE)}
+ catch(e){MODULE=URL.createObjectURL(new Blob([await(await fetch('slow.js')).text()],{type:'text/javascript'}));await ctx.audioWorklet.addModule(MODULE)}
+ keeper=new AudioWorkletNode(ctx,'key-keeper',{outputChannelCount:[2]});
+ keeper.port.onmessage=e=>{if(bent())lag=e.data.delay};
+ keeper.connect(ctx.destination);
+}
+function dials(){
+ const r=Math.round(rate*100)+'%';$('rate').textContent=r;$('rate').setAttribute('aria-label',r+', tap for full speed');$('rate').classList.toggle('on',rate<1);
+ $('slower').disabled=rate<=0.5;$('faster').disabled=rate>=1;
+ $('kNow').textContent=KC.said(semis);$('kNow').setAttribute('aria-label',`Key: ${KC.said(semis)}${semis?', tap for the recorded key':''}`);$('kNow').classList.toggle('on',semis!==0);
+ $('kDown').disabled=semis<=-KC.MOST;$('kUp').disabled=semis>=KC.MOST;
+ $('fNow').textContent=capo?'Fret '+capo:'None';$('fNow').setAttribute('aria-label',capo?`Capo on fret ${capo}, tap to take it off`:'No capo');$('fNow').classList.toggle('on',capo>0);
+ $('fDown').disabled=capo<=0;$('fUp').disabled=capo>=11;$('capo').textContent='Capo '+capo;$('capo').hidden=!capo;
+ foldTxt();loopSay();LOOK.changed?.();
+}
+function retimed(set){const p=pos(),counting=playing&&ctx.currentTime<t0;set();dials();route();if(playing)start(p,counting);save()}
+function setRate(r){retimed(()=>{rate=Math.round(Math.max(0.5,Math.min(1,r))*20)/20})}
+function renamed(){dials();lastShown='';chordUI(pos());editor();draw();save()}
+function setKey(n){if(Math.abs(n)>KC.MOST)return;retimed(()=>{semis=n});renamed()}
+function setCapo(n){if(n<0||n>11)return;capo=n;renamed()}
+$('kDown').addEventListener('click',()=>setKey(semis-1));$('kUp').addEventListener('click',()=>setKey(semis+1));$('kNow').addEventListener('click',()=>setKey(0));
+$('fDown').addEventListener('click',()=>setCapo(capo-1));$('fUp').addEventListener('click',()=>setCapo(capo+1));$('fNow').addEventListener('click',()=>setCapo(0));
+// a loop that speeds up, from the speed it was turned on at until full speed, where it turns itself off: a lap ahead, so a slow phone cannot miss it, every track is told to go faster at the moment the loop comes around. Anything else he does starts the tracks afresh, which drops the plan
+function climb(){
+ if(!climbing||!playing||!loopOn()||!keeper)return;
+ const now=ctx.currentTime;
+ if(nextUp){if(now<nextUp.at)return;rate=nextUp.rate;off=A;t0=nextUp.at;nextUp=null;if(rate>=1)climbing=false;dials();save();return}
+ if(rate>=1||now<t0)return;
+ const laps=Math.floor((off+(now-t0)*rate-A)/(B-A)),at=t0+(A+(laps+1)*(B-A)-off)/rate;
+ if(at-now<0.05)return;
+ nextUp={at,rate:Math.round((rate+0.05)*20)/20};
+ src.forEach(s=>s.playbackRate.setValueAtTime(nextUp.rate,at));keeper.port.postMessage({rate:nextUp.rate,semis,at});
+}
+$('climb').addEventListener('click',()=>{climbing=!climbing;if(!climbing){if(nextUp)setRate(rate)}else if(rate>=1)setRate(climbFrom);else climbFrom=rate;dials()});
+function loopSay(){
+ const on=loopOn();if(!on)climbing=false;$('climb').hidden=!on||!keeper;$('climb').classList.toggle('on',climbing);$('climb').setAttribute('aria-pressed',climbing);
+ $('loopTxt').textContent=A===null&&B===null?'No loop set':`Loop ${A===null?'?':fmt(A)} to ${B===null?'?':fmt(B)}${on?'':' (set both ends)'}`+(on&&climbing?`. ${Math.round(rate*100)}% now, 5% faster each time around`:'');
+}
+$('slower').addEventListener('click',()=>setRate(rate-0.05));
+$('faster').addEventListener('click',()=>setRate(rate+0.05));
+$('rate').addEventListener('click',()=>setRate(1));
+// keep the screen on while playing
+let lock=null;
+async function awake(){
+ try{
+  if(playing&&!lock&&navigator.wakeLock&&document.visibilityState==='visible'){
+   lock='asking';lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>{lock=null});
+   if(!playing)await lock.release();
+  }else if(!playing&&lock&&lock.release)await lock.release();
+ }catch(e){lock=null}
+}
+document.addEventListener('visibilitychange',awake);
+function loopOn(){return A!==null&&B!==null&&B-A>0.3}
+function stopSrc(){src.forEach(s=>{try{s.stop()}catch(e){}});src=[]}
+let BEATS=[],TICK={};
+function mkTick(f,ms,amp){const n=Math.round(ctx.sampleRate*ms/1000),b=ctx.createBuffer(1,n,ctx.sampleRate),d=b.getChannelData(0);
+ for(let i=0;i<n;i++){const s=i/ctx.sampleRate;d[i]=amp*Math.exp(-s/(ms/5000))*Math.min(1,s/0.0008)*(Math.sin(2*Math.PI*f*s)+0.35*Math.sin(2*Math.PI*f*2.01*s))}return b}
+const isDown=k=>(((k-PICK)%PB)+PB)%PB===0;
+function start(at,count){
+ stopSrc();if(nextUp){nextUp=null;keeper.port.postMessage({rate,semis,reset:true})}      // the planned step is off: the keeper has to hear that too
+ if(loopOn()&&(at<A||at>=B))at=A;
+ off=at;t0=ctx.currentTime+0.06;
+ const ticks=[];
+ if(count&&CNT>0&&audible('click')&&BEATS.length>2){
+  let k=BEATS.findIndex(b=>b>=at-0.03);
+  if(k>=0&&!(loopOn()&&BEATS[k]>=B)){
+   const ib=(BEATS[Math.max(1,k)]-BEATS[Math.max(1,k)-1])/rate,gap=(BEATS[k]-at)/rate,n=CNT*PB;
+   t0=ctx.currentTime+0.1+Math.max(0,n*ib-gap);
+   for(let m=1;m<=n;m++){const tc=t0+gap-m*ib;if(tc<t0-0.02)ticks.push([tc,isDown(k-m)])}
+  }
+ }
+ TR.forEach(t=>{if(!buf[t.id])return;const s=ctx.createBufferSource();s.buffer=buf[t.id];s.playbackRate.value=rate;
+  if(loopOn()){s.loop=true;s.loopStart=A;s.loopEnd=B}
+  s.connect(gain[t.id]);s.start(t0,at);src.push(s)});
+ src[0].onended=()=>{if(playing&&!loopOn()&&pos()>=dur-0.2-lag){playing=false;off=0;ui()}};
+ ticks.forEach(([tc,acc])=>{const s=ctx.createBufferSource();s.buffer=acc?TICK.acc:TICK.beat;s.playbackRate.value=rate;s.connect(gain.click);s.start(tc);src.push(s)});
+}
+async function play(){
+ if(ctx.state!=='running'){try{await ctx.resume()}catch(e){$('status').textContent='Audio could not start: '+e.message;return}}
+ if(playing){off=pos();playing=false;stopSrc()}else{start(off>=dur-0.2?0:off,true);playing=true}
+ ui();
+}
+function seek(p){p=Math.max(0,Math.min(dur,p));if(playing)start(p);else off=p;ui();draw()}
+function ui(){
+ awake();
+ $('play').textContent=playing?'Pause':'Play';$('play').classList.toggle('going',playing);
+ loopSay();partsUI(playing?pos():off,true);
+ foldTxt();$('setA').classList.toggle('on',A!==null);$('setB').classList.toggle('on',B!==null);
+ cancelAnimationFrame(raf);if(playing)tick();else{at_(off);chordUI(off);wordsUI(off);LOOK.meters?.(S,off,false)}
+}
+function at_(p){$('seek').value=p;$('seek').style.setProperty('--p',dur?p/dur:0);$('time').textContent=fmt(p)+' / '+fmt(dur)}
+function tick(){const p=pos();if(trying&&p>trying.end){play();return endTry()}at_(p);climb();chordUI(p);partsUI(p);wordsUI(p);LOOK.meters?.(S,p,true);draw();raf=requestAnimationFrame(tick)}
+// chords, bar lines and sections, timed to the recording (only when chords.json was supplied)
+let CH={chords:[],bars:[],sections:[]};
+const lastAt=(arr,t)=>{let i=-1;for(let k=0;k<arr.length;k++){if(arr[k][0]<=t+0.02)i=k;else break}return i};
+let lastShown='';
+function beatLen(){if(BEATS.length<3)return 0.6;const d=BEATS.slice(1).map((b,i)=>b-BEATS[i]).sort((a,b)=>a-b);return d[d.length>>1]}
+function chordUI(t){
+ if(!CH.chords||!CH.chords.length){$('chNowWrap').hidden=$('chNextWrap').hidden=true;return}
+ $('chNowWrap').hidden=$('chNextWrap').hidden=false;
+ // the first chord shows a moment early; when it comes in later than that, no chord is playing yet
+ const i=CH.chords[0][0]<1?Math.max(0,lastAt(CH.chords,t)):lastAt(CH.chords,t);
+ const now=i>=0?CH.chords[i][1]:CE.NONE,nx=CH.chords[i+1];
+ const beat=CH.bars&&CH.bars.length>1?(CH.bars[1]-CH.bars[0])/PB:beatLen();
+ const left=nx?Math.max(0,Math.ceil((nx[0]-t)/beat-0.05)):0;
+ const s=lastAt(CH.sections||[],t);
+ const key=now+'|'+(nx?nx[1]:'')+'|'+left+'|'+s;if(key===lastShown)return;lastShown=key;
+ $('chNow').textContent=named(now);
+ $('chNext').textContent=nx?named(nx[1]):'–';
+ $('chIn').textContent=nx?(left<=1?'next beat':'in '+left+' beats'):'';
+ $('chSec').textContent=s>=0&&!PARTS.length?CH.sections[s][1]:'';
+}
+// changing a chord by hand (the edits and where they are kept: chords.js)
+const CE=ChordEdit;
+let FOUND=[],KEPT=null,sel=0,fresh=false,past=[],sure=false,said='';
+const list=()=>CH.chords||[],end=()=>dur||(BEATS.length?BEATS[BEATS.length-1]:0);
+const say=t=>{said=t;$('eSay').textContent=t};
+const selAt=()=>fresh?-1:CE.starts(list(),sel);
+// stay on the chord that now covers the chosen time, since an edit may have joined it to the one before
+function pickAt(t){fresh=false;const i=Math.max(0,lastAt(list(),t+0.03));if(list().length)sel=list()[i][0];else{fresh=true;sel=CE.nearest(BEATS,t)}}
+function editor(){
+ if($('editor').hidden)return;
+ const L=list(),i=selAt(),ok=KEPT.ready(),nx=L.find(c=>c[0]>sel+CE.NEAR),to=nx?nx[0]:end();
+ const n=BEATS.filter(b=>b>=sel-CE.NEAR&&b<to-CE.NEAR).length;
+ $('eWhat').textContent=fresh?'New chord':L[i][1]===CE.NONE?'No chord':named(L[i][1]);
+ $('eWhen').textContent=`${fresh?'Pick its name. Starts at':'Starts at'} ${fmt(sel)}${n?`, ${n} beat${n===1?'':'s'}`:''}`;
+ $('ePrev').disabled=!L.some(c=>c[0]<sel-CE.NEAR);$('eNext').disabled=!nx;
+ const names=[...CE.names(FOUND,L),CE.NONE],box=$('eChips');
+ if(box.dataset.names!==by()+names.join(' ')){box.dataset.names=by()+names.join(' ');box.replaceChildren(...names.map(c=>{const b=document.createElement('button');b.textContent=c===CE.NONE?'No chord':named(c);b.addEventListener('click',()=>rename(c));return b}))}
+ [...box.children].forEach((b,k)=>{b.disabled=!ok;b.setAttribute('aria-pressed',!fresh&&L[i][1]===names[k])});
+ $('eSet').disabled=$('eAdd').disabled=!ok;
+ for(const [b,d] of [['eEarlier',-1],['eLater',1]])$(b).disabled=!ok||CE.step(L,sel,d,BEATS,end())===null;
+ $('eDrop').textContent=fresh?'Cancel':'Remove';$('eDrop').disabled=fresh?!L.length:!ok;
+ $('eUndo').disabled=!ok||!past.length;$('eHear').disabled=$('play').disabled;
+ $('eAll').hidden=!FOUND.length;$('eAll').disabled=!ok||JSON.stringify(L)===JSON.stringify(FOUND);
+ $('eAll').textContent=sure?'Tap again to drop every change':"Go back to the computer's chords";
+}
+function shown(l){CH.chords=l||FOUND;lastShown='';pickAt(sel);chordUI(pos());editor();draw();LOOK.changed?.()}
+function change(l,keep){
+ if(JSON.stringify(l)===JSON.stringify(list()))return pickAt(sel),editor();
+ if(!KEPT.ready())return;
+ if(!keep)past.push(list());sure=false;shown(l);
+ KEPT.save(JSON.stringify(l)===JSON.stringify(FOUND)?null:l);  // last: it redraws the panel
+}
+function rename(name){change(CE.put(list(),sel,name))}
+function shift(dir){const t=CE.step(list(),sel,dir,BEATS,end());if(t===null)return;
+ if(fresh){sel=t;return editor()}const l=CE.move(list(),sel,t);sel=t;change(l)}
+function go(dir){const L=list(),c=dir>0?L.find(c=>c[0]>sel+CE.NEAR):L.filter(c=>c[0]<sel-CE.NEAR).pop();if(!c)return;
+ fresh=sure=false;sel=c[0];if(!playing&&dur)seek(sel);editor()}
+function typed(){const n=CE.read($('eName').value);if(!n)return say('That does not look like a chord name. Try one like G, F#m, Bb7 or D/F#.');$('eName').value='';$('eName').blur();say('');rename(plain(n))}
+$('edit').addEventListener('click',()=>{const open=$('editor').hidden;fold('edit','editor',open);if(open){sure=false;pickAt(pos());$('eSay').textContent=said;editor()}});
+$('ePrev').addEventListener('click',()=>go(-1));$('eNext').addEventListener('click',()=>go(1));
+$('eEarlier').addEventListener('click',()=>shift(-1));$('eLater').addEventListener('click',()=>shift(1));
+$('eSet').addEventListener('click',typed);$('eName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();typed()}});
+$('eAdd').addEventListener('click',()=>{const t=CE.room(list(),pos(),BEATS,end());sure=false;
+ if(t===null)say('No room here: the next chord starts on the next beat.');else{fresh=true;sel=t;say('')}editor()});
+$('eDrop').addEventListener('click',()=>{if(fresh){pickAt(sel);return editor()}change(CE.drop(list(),sel))});
+$('eUndo').addEventListener('click',()=>{const l=past.pop();if(l)change(l,true)});
+$('eAll').addEventListener('click',()=>{if(!sure){sure=true;return editor()}change(FOUND)});
+// from two beats before the chord, so the change into it is heard
+$('eHear').addEventListener('click',()=>{const t=Math.max(0,sel-2*beatLen());
+ if(loopOn()&&(sel<A||sel>=B))return say('This chord is outside your loop. Clear the loop to hear it.');
+ seek(t);if(!playing)play()});
+// the song's sections: found by the computer (sections.json), changed by hand (sections.js)
+const SP=SongParts;
+let PARTS=[],MINE=null,PARTKEPT=null,partOn=-2,psel=0,ppast=[],psure=false,pcalm=0;
+const bars_=()=>CH.bars&&CH.bars.length?CH.bars:BEATS.filter((b,k)=>isDown(k));
+function partsShow(){
+ const names=SP.labels(PARTS);partOn=-2;
+ $('pChips').replaceChildren(...names.map((n,i)=>{const b=document.createElement('button');b.textContent=n;b.addEventListener('click',()=>goPart(i));return b}));
+ $('pLoop').hidden=!PARTS.length;$('pOpen').textContent=PARTS.length?'Edit':'Mark the verses and choruses';partsUI(pos(),true);LOOK.changed?.();
+}
+function partsUI(t,force){
+ if(!PARTS.length)return;const i=SP.at(PARTS,t);if(i===partOn&&!force)return;
+ const box=$('pChips'),el=box.children[i],on=SP.looped(PARTS,A,B,end())>=0;
+ if(i!==partOn){[...box.children].forEach((b,k)=>b.setAttribute('aria-current',k===i));
+  if(el&&Date.now()>pcalm)box.scrollTo({left:el.offsetLeft-box.offsetLeft-24,behavior:smooth&&partOn!==-2?'smooth':'auto'})}
+ partOn=i;$('pLoop').classList.toggle('on',on);$('pLoop').setAttribute('aria-pressed',on);$('pLoop').disabled=!dur;
+}
+['pointerdown','touchmove','wheel'].forEach(e=>$('pChips').addEventListener(e,()=>{pcalm=Date.now()+4000},{passive:true}));
+// go to a section; a section that is looping hands the loop on, and a loop set by hand elsewhere is let go
+function goPart(i){
+ if(!dur)return;const [a,b]=SP.span(PARTS,i,end());endTry();
+ if(SP.looped(PARTS,A,B,end())>=0){A=a;B=Math.min(b,dur)}else if(loopOn()&&(a<A||a>=B))A=B=null;
+ seek(a);save();partEditor(a);
+}
+$('pLoop').addEventListener('click',()=>{
+ if(SP.looped(PARTS,A,B,end())>=0)A=B=null;else{const [a,b]=SP.span(PARTS,Math.max(0,SP.at(PARTS,pos())),end());A=a;B=Math.min(b,dur)}
+ relooped();
+});
+function partEditor(t){
+ if($('pEdit').hidden)return;if(t!==undefined)psel=t;
+ const i=Math.max(0,SP.at(PARTS,psel)),ok=PARTKEPT.ready(),any=PARTS.length>0;if(any)psel=PARTS[i][0];
+ $('pWhat').textContent=any?SP.labels(PARTS)[i]:'No sections yet';$('pWhen').textContent=any?`${fmt(psel)} to ${fmt(SP.span(PARTS,i,end())[1])}`:'Pick a name for the start of the song';
+ $('pPrev').disabled=!any||i<1;$('pNext').disabled=!any||i>=PARTS.length-1;
+ $('pNames').replaceChildren(...SP.names(PARTS).map(n=>{const b=document.createElement('button');b.textContent=n;b.disabled=!ok;b.setAttribute('aria-pressed',any&&PARTS[i][1]===n);b.addEventListener('click',()=>partChange(SP.put(PARTS,any?psel:0,n)));return b}));
+ $('pSet').disabled=!ok;$('pAdd').disabled=!ok||!any;$('pDrop').disabled=!ok||!any;$('pUndo').disabled=!ok||!ppast.length;
+ for(const [b,d] of [['pEarlier',-1],['pLater',1]])$(b).disabled=!ok||SP.step(PARTS,psel,d,bars_(),end())===null;
+ $('pAll').hidden=!FOUNDPARTS.length;$('pAll').disabled=!ok||JSON.stringify(PARTS)===JSON.stringify(FOUNDPARTS);
+ $('pAll').textContent=psure?'Tap again to drop every change':"Go back to the computer's sections";
+}
+let FOUNDPARTS=[];
+function partChange(l,undo){
+ if(!PARTKEPT.ready()||JSON.stringify(l)===JSON.stringify(PARTS))return partEditor();
+ const was=SP.looped(PARTS,A,B,end());                       // a looping section keeps looping where it is now
+ if(!undo)ppast.push(PARTS);psure=false;PARTS=l;$('pSay').textContent='';
+ if(was>=0){const i=SP.at(PARTS,A),[a,b]=i>=0?SP.span(PARTS,i,end()):[null,null];A=a;B=b===null?null:Math.min(b,dur);if(playing)start(pos());ui();save()}
+ partsShow();partEditor();PARTKEPT.save(JSON.stringify(l)===JSON.stringify(FOUNDPARTS)?null:l);
+}
+$('pOpen').addEventListener('click',()=>{const open=$('pEdit').hidden;fold('pOpen','pEdit',open);psure=false;if(open)partEditor(pos())});
+const partGo=d=>{const i=SP.at(PARTS,psel)+d;if(PARTS[i]){psure=false;if(playing||!dur)partEditor(PARTS[i][0]);else goPart(i)}};
+$('pPrev').addEventListener('click',()=>partGo(-1));$('pNext').addEventListener('click',()=>partGo(1));
+const partShift=d=>{const t=SP.step(PARTS,psel,d,bars_(),end());if(t===null)return;const l=SP.move(PARTS,psel,t);psel=+t.toFixed(2);partChange(l)};
+$('pEarlier').addEventListener('click',()=>partShift(-1));$('pLater').addEventListener('click',()=>partShift(1));
+const partTyped=()=>{const n=SP.read($('pName').value);if(!n)return;$('pName').value='';$('pName').blur();partChange(SP.put(PARTS,PARTS.length?psel:0,n))};
+$('pSet').addEventListener('click',partTyped);$('pName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();partTyped()}});
+$('pAdd').addEventListener('click',()=>{const t=SP.room(PARTS,pos(),bars_(),end());if(t===null){$('pSay').textContent='A section already starts here. Move to where the new one begins.';return}psel=+t.toFixed(2);partChange(SP.put(PARTS,t,PARTS[Math.max(0,SP.at(PARTS,t))][1]));$('pSay').textContent='Added. Now pick its name.'});
+$('pDrop').addEventListener('click',()=>partChange(SP.drop(PARTS,psel)));
+$('pUndo').addEventListener('click',()=>{const l=ppast.pop();if(l)partChange(l,true)});
+$('pAll').addEventListener('click',()=>{if(!psure){psure=true;return partEditor()}partChange(FOUNDPARTS)});
+// lyrics someone pastes in, placed where they are sung (the placing: lyrics.js)
+let WORDS=[],LYR=null,LYRKEPT=null,WL=[],AT=[],LEL=[],lineOn=-2,fixing=false,pasting=false,pinned=[],bare=false,calm=0;
+let FINDS=[],found=-1,sureFind=false;          // what the laptop found for this song (found.json), and the one now in the box, not saved yet
+const smooth=!matchMedia('(prefers-reduced-motion:reduce)').matches;
+const placed=(ls,pins)=>Lyrics.place(ls,WORDS,pins,end()||1e9,['melody','female','male'].flatMap(k=>(NOTES[k]||[]).map(n=>n[0])).sort((a,b)=>a-b));
+function putAll(){AT=placed(WL,LYR?LYR.pins:[])}
+function wordsShow(){
+ WL=LYR?Lyrics.lines(LYR.text):[];putAll();lineOn=-2;
+ LEL=WL.map((l,i)=>{
+  const el=document.createElement(l.kind==='sung'?'button':l.kind==='heading'?'h3':'div');el.textContent=l.text;
+  if(l.kind==='sung')el.addEventListener('click',()=>tapLine(i));return el});$('lines').replaceChildren(...LEL);
+ wordsTools();wordsUI(pos(),true);
+}
+function wordsTools(){
+ const ok=!!LYRKEPT&&LYRKEPT.ready(),none=!WL.length;if(none)fixing=false;
+ const box=pasting||none;$('wShow').hidden=box;$('wPaste').hidden=!box;$('wCancel').hidden=none;
+ $('wFix').textContent=fixing?'Done':'Fix timing';$('wFix').classList.toggle('on',fixing);$('wFix').setAttribute('aria-pressed',fixing);$('words').classList.toggle('fixing',fixing);
+ $('wFix').disabled=$('wEdit').disabled=$('wSave').disabled=!ok;$('wUndo').hidden=!fixing;$('wUndo').disabled=!pinned.length;$('wClear').hidden=!fixing||!LYR||!LYR.pins.length;
+ const f=box&&FINDS[found];$('wSave').textContent=bare?'Tap again to remove the lyrics':f?'Use these lyrics':'Save lyrics';
+ $('wFind').hidden=!FINDS.length||(!!f&&FINDS.length<2);$('wFind').textContent=sureFind?'Tap again to replace what is in the box':f?'Show another':'Find lyrics';
+ LEL.forEach((el,i)=>el.classList.toggle('guess',WL[i].kind==='sung'&&AT[i].t!==null&&!AT[i].sure));
+ const sung=AT.filter((a,i)=>WL[i].kind==='sung');
+ $('wHow').textContent=box?!f?'':(f.from==='draft'?'A rough draft, written down by the computer from the singing, so expect wrong words.':'From LRCLIB, a free lyrics collection'+(f.fit?': '+Math.round(f.fit*100)+'% the same as what was heard on this recording.':'.'))
+   +' Change what is wrong, then tap Use these lyrics to keep them'+(LYR?' in place of the ones on the page.':'.'):fixing?'Play the song, and tap each line that is off just as its first word starts. While it is stopped, a tap goes to the line.'
+  :sung.every(a=>a.t===null)?'These lines have no times yet. Tap Fix timing, play the song, and tap each line as it starts.'
+  :'Tap a line to go there.'+(sung.some(a=>!a.sure)?' Lines in italics are a guess: tap Fix timing to correct them.':'')+(Lyrics.short(WL)?' A part that is only named here, like a second Chorus, needs its words pasted in again.':'');
+ LOOK.changed?.();
+}
+function wordsUI(t,jump){
+ if(VIEW!=='lyrics'||$('screen').hidden||$('wShow').hidden)return;
+ const i=Lyrics.at(AT,t);if(i===lineOn&&!jump)return;
+ const L=$('lines'),el=LEL[i];if(LEL[lineOn])LEL[lineOn].classList.remove('on');lineOn=i;if(el)el.classList.add('on');
+ // follow the song, unless a finger has just moved the words
+ // (and while fixing, keep still as long as the line can be seen, so it does not move under a tap)
+ const still=fixing&&!jump&&el&&el.offsetTop>=L.scrollTop&&el.offsetTop+el.offsetHeight<L.scrollTop+L.clientHeight*0.65;
+ if(jump||(Date.now()>calm&&!still))L.scrollTo({top:el?el.offsetTop-L.clientHeight*0.3:0,behavior:smooth&&!jump?'smooth':'auto'});
+}
+['wheel','touchmove','pointerdown'].forEach(e=>$('lines').addEventListener(e,()=>{calm=Date.now()+(LOOK.wait||4000)},{passive:true}));
+function keepLyrics(v){if(!LYRKEPT.ready())return;LYR=v;LYRKEPT.save(v)}
+function tapLine(i){
+ if(!fixing||!playing){if(AT[i].t!==null&&dur){calm=0;seek(AT[i].t)}return}
+ // a tap comes a moment after the word it answers
+ setPins(Lyrics.pin(LYR.pins,i,Math.max(0,pos()-0.15*rate)));
+}
+function setPins(pins,undo){if(!LYRKEPT.ready())return;if(!undo)pinned.push(LYR.pins);keepLyrics({text:LYR.text,pins});putAll();wordsTools();calm=0;wordsUI(pos())}
+$('wFix').addEventListener('click',()=>{fixing=!fixing;wordsTools()});
+$('wUndo').addEventListener('click',()=>{const p=pinned.pop();if(p)setPins(p,true)});
+$('wClear').addEventListener('click',()=>setPins([]));
+$('wEdit').addEventListener('click',()=>{pasting=true;fixing=bare=false;$('wText').value=LYR?LYR.text:'';wordsTools();$('wText').focus()});
+// what was found is in the box, and he has changed it
+const reworked=()=>!!FINDS[found]&&$('wText').value.trim()!==FINDS[found].text.trim();
+$('wCancel').addEventListener('click',()=>{if(FINDS[found])$('wText').value='';pasting=bare=sureFind=false;found=-1;wordsShow()});
+$('wFind').addEventListener('click',()=>{
+ const now=$('wText').value.trim(),kept=(FINDS[found]?FINDS[found].text:LYR?LYR.text:'').trim();
+ if(now&&now!==kept&&!sureFind){sureFind=true;return wordsTools()}          // his own typing is not lost to one tap
+ found=(found+1)%FINDS.length;sureFind=bare=fixing=false;pasting=true;$('wSay').textContent='';$('wText').value=FINDS[found].text;$('wText').scrollTop=0;wordsTools();
+});
+$('wText').addEventListener('input',()=>{if(bare||sureFind){bare=sureFind=false;wordsTools()}});
+$('wSave').addEventListener('click',()=>{
+ const text=$('wText').value.trim();
+ if(text.length>Lyrics.MOST){$('wSay').textContent='That is too long for one song.';return}
+ if(!Lyrics.lines(text).some(l=>l.kind==='sung')){
+  if(!LYR||text){$('wSay').textContent=text?'No sung lines found in that.':'Paste the lyrics first.';return}
+  if(!bare){bare=true;return wordsTools()}
+ }
+ const f=FINDS[found];let pins=LYR?Lyrics.repin(LYR.text,LYR.pins,text):[];
+ if(f&&!pins.length)pins=Lyrics.repin(f.text,Lyrics.lend(f.text,placed(Lyrics.lines(f.text),[]),f.times),text);
+ pasting=bare=sureFind=false;found=-1;pinned=[];keepLyrics(text?{text,pins}:null);wordsShow();
+});
+// "Clean up the separation": what the laptop suggests, and moving sound between the tracks (fixes.js)
+let FIXES=[],DONE=[],DESK=null,TOLD={state:'off',fixes:[],seen:[],say:''},AWAY=[],oldOpen=false,FIXKEPT=null,FOUNDNOTES={},trying=null,sure_=false;
+const nameOf=id=>id==='new'?'a new track of its own':(TR.find(t=>t.id===id)||{}).name;
+function renote(){NOTES=Fixes.notes(LOOK.mend?LOOK.mend(FOUNDNOTES):FOUNDNOTES,FIXES);putAll();wordsTools()}
+// put the chosen moves on the sound; the same call takes back what is no longer chosen
+function retune(){
+ if(!dur)return;
+ const data={};TR.forEach(t=>{if(buf[t.id]&&t.id!=='click')data[t.id]=Array.from({length:buf[t.id].numberOfChannels},(_,c)=>buf[t.id].getChannelData(c))});
+ const model=buf[SONG.tracks[0].id];
+ DONE=Fixes.put(data,model.sampleRate,FIXES,DONE,id=>{
+  buf[id]=ctx.createBuffer(1,model.length,model.sampleRate);data[id]=[buf[id].getChannelData(0)];
+  gain[id]=ctx.createGain();gain[id].gain.value=0;gain[id].connect(master)});
+ for(const t of spare){
+  const f=FIXES.find(f=>f.to===t.id);
+  if(!f){if(buf[t.id]){delete buf[t.id];gain[t.id].disconnect();delete gain[t.id]}solo[t.id]=false;continue}
+  t.name=f.name||'New track';$('n-'+t.id).firstElementChild.textContent=$('p-'+t.id).textContent=t.name;
+  $('v-'+t.id).setAttribute('aria-label',t.name+' volume');$('s-'+t.id).setAttribute('aria-label','Solo '+t.name);$('m-'+t.id).setAttribute('aria-label','Mute '+t.name);
+ }
+ renote();
+ LANES=TR.filter(t=>t.id!=='click'&&!unused(t));for(const k in ENV)delete ENV[k];stillKey='';
+ showParts();if(playing)start(pos());draw();
+}
+function setFixes(l){if(!FIXKEPT||!FIXKEPT.ready())return;endTry();FIXES=l;FIXKEPT.save(l.length?l:null);retune();cleanUI()}
+// hear one stretch, with only the track that has it now
+function endTry(){if(!trying)return;const s=trying.solo;trying=null;ROWS.forEach(t=>{solo[t.id]=!!s[t.id]});ROWS.forEach(t=>applyVol(t.id));cleanUI()}
+async function tryFix(f){
+ const again=trying&&trying.id===f.id;endTry();
+ if(again){if(playing)play();return}
+ if(loopOn()&&(f.start<A||f.start>=B)){$('cKept').textContent='This stretch is outside your loop. Clear the loop to hear it.';return}
+ if(ctx.state!=='running'){try{await ctx.resume()}catch(e){return}}
+ trying={id:f.id,end:Math.min(f.end+0.3,(loopOn()?B:dur)-0.25),solo:{...solo}};
+ const on=f.on?[f.to]:f.from;ROWS.forEach(t=>{solo[t.id]=on.some(k=>ctl(k)===t.id)});ROWS.forEach(t=>applyVol(t.id));
+ start(Math.max(0,f.start-0.3));playing=true;ui();cleanUI();
+}
+const TELL={off:'',idle:'',asking:'Asking the laptop…',
+ working:'The laptop is listening to the tracks now. It takes a few minutes; you can keep playing.',
+ late:'No answer from the laptop yet. Check that it is on with the Claude app open, then ask again.',
+ failed:'That did not work, and nothing was changed. You can ask again.',
+ refused:'Nothing was sent. The page needs your permission to write to Claude before it can ask the laptop.'};
+function cleanUI(){
+ const t=TOLD,busy=t.state==='asking'||t.state==='working'||(t.state==='asked'&&t.sent),ok=!!FIXKEPT&&FIXKEPT.ready()&&dur>0;
+ const v=Fixes.view([...t.fixes,...AWAY],FIXES,t.seen),fresh=v.open.filter(f=>!f.on).length,kept=t.fixes.length>Fixes.view(t.fixes,[],t.seen).open.length;
+ $('cAsk').hidden=sure_;$('cSure').hidden=!sure_;$('cAsk').disabled=busy||t.state==='off';
+ $('cAsk').textContent=t.state==='ready'||t.state==='done'||t.state==='late'||t.state==='asked'?'Clean up again':'Clean up the separation';
+ $('cSay').textContent=t.state==='ready'?(kept?(fresh?`${fresh} new thing${fresh>1?'s':''} to check.`:'Nothing new to check.'):t.say):t.state==='failed'&&t.say?t.say
+  :t.state==='asked'?(t.sent?'The laptop has been asked. The suggestions will show up here.':'Your request is saved, but no Claude session is listening on the laptop. Open Claude there and ask it to clean up the separation of this song.')
+  :t.state==='off'?'Cleaning up works on the song’s page in your Claude account.':TELL[t.state];
+ const passed=()=>{const p=document.createElement('p');p.textContent='Suggestions you passed over:';return p};
+ const card=f=>{
+  const el=document.createElement('div'),b=document.createElement('b'),s=document.createElement('small'),row=document.createElement('div');
+  el.className='fix'+(f.on?' on':'');b.textContent=f.what||'A stray sound';
+  s.textContent=`${f.on?'\u2713 Moved':'Move'} from ${f.from.map(nameOf).join(' and ')} to ${Fixes.SPARE.includes(f.to)?'its own track':nameOf(f.to)}. ${fmt(f.start)} to ${fmt(f.end)}.`;
+  const hear=document.createElement('button'),go=document.createElement('button');
+  hear.textContent=trying&&trying.id===f.id?'Stop':'Hear it';hear.disabled=!dur;hear.setAttribute('aria-label',hear.textContent+': '+b.textContent);hear.addEventListener('click',()=>tryFix(f));
+  go.textContent=f.on?'Put it back':'Move it';go.disabled=!ok;go.setAttribute('aria-label',go.textContent+': '+b.textContent);
+  go.addEventListener('click',()=>{const n=f.on?Fixes.drop(FIXES,f.id):Fixes.choose(FIXES,f);if(n){if(f.on)away([...AWAY,{...f,to:Fixes.SPARE.includes(f.to)?'new':f.to}]);setFixes(n)}else $('cKept').textContent='There is no room for another new track. Put one back first.'});
+  row.append(hear,go);el.append(b,s,row);return el};
+ $('cList').replaceChildren(...v.open.map(card));$('cEnd').hidden=!v.open.length||t.state==='off'||busy;$('cDone').disabled=!ok||putting;
+ $('cUsed').hidden=!v.used.length;$('cUsed').textContent=v.inUse?`${v.inUse} move${v.inUse>1?'s':''} in use`:'Earlier suggestions';
+ $('cUsed').setAttribute('aria-expanded',oldOpen);$('cOld').hidden=!oldOpen||!v.used.length;$('cOld').replaceChildren(...(oldOpen?[...v.used.filter(f=>f.on).map(card),...(v.used.some(f=>!f.on)?[passed()]:[]),...v.used.filter(f=>!f.on).map(card)]:[]));
+}
+let putting=false;
+// a move put back can be taken again, though a newer clean-up no longer offers it
+function away(l){AWAY=l.slice(-40);try{localStorage.setItem(KEY+'-away',JSON.stringify(AWAY))}catch(e){}}
+$('cUsed').addEventListener('click',()=>{oldOpen=!oldOpen;cleanUI()});
+$('cDone').addEventListener('click',async()=>{
+ endTry();putting=true;cleanUI();
+ const n=FIXES.length,went=await DESK.done(Fixes.settle([...TOLD.fixes,...AWAY],FIXES,TOLD.seen));
+ putting=false;if(went){away([]);oldOpen=false}cleanUI();
+ $('cKept').textContent=!went?'The list could not be cleared. Try again.':n?`Done. ${n} move${n>1?'s are':' is'} in use.`:'Done. Nothing was moved.';
+ if(went)($('cUsed').hidden?$('cAsk'):$('cUsed')).focus();
+});
+$('cAsk').addEventListener('click',()=>{sure_=true;cleanUI();$('cYes').focus()});
+$('cNo').addEventListener('click',()=>{sure_=false;cleanUI();$('cAsk').focus()});
+$('cYes').addEventListener('click',()=>{sure_=false;cleanUI();DESK.ask($('cAsk'))});
+$('play').addEventListener('click',()=>{if(trying&&playing){play();endTry()}else{endTry();play()}});
+$('top').addEventListener('click',()=>seek(0));
+$('back').addEventListener('click',()=>seek(pos()-5));
+$('fwd').addEventListener('click',()=>seek(pos()+5));
+$('clk').addEventListener('click',()=>{if(audible('click'))mute.click=true;else{mute.click=false;if(!vol.click)vol.click=60}applyVol('click');save()});
+const cntTxt=()=>{$('cnt').textContent='Count-in: '+(CNT===0?'off':CNT===1?'1 bar':'2 bars');$('cnt').classList.toggle('on',CNT>0)};cntTxt();
+$('cnt').addEventListener('click',()=>{CNT=CNT===2?1:CNT===1?0:2;cntTxt();save()});
+$('seek').addEventListener('input',e=>{endTry();seek(+e.target.value)});
+function relooped(){if(playing)start(pos());save();ui();draw()}
+$('setA').addEventListener('click',()=>{A=+pos().toFixed(2);if(B!==null&&B<=A)B=null;relooped()});
+$('setB').addEventListener('click',()=>{const p=+pos().toFixed(2);if(A===null||p>A)B=p;relooped()});
+$('clr').addEventListener('click',()=>{A=B=null;relooped()});
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&!/INPUT|BUTTON|TEXTAREA/.test(e.target.tagName)){e.preventDefault();if(!$('play').disabled)play()}});
+
+// note view
+let NOTES={};
+const NN=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'],noteName=m=>NN[(m+semis)%12]+(Math.floor((m+semis)/12)-1);
+// with no key given, draw only faint octave lines at C (no scale implied)
+const HASKEY=SONG.key&&Number.isInteger(SONG.key.tonic);
+const TONIC=HASKEY?SONG.key.tonic:0;
+const SCALE=HASKEY?(SONG.key.minor?[0,2,3,5,7,8,10]:[0,2,4,5,7,9,11]).map(i=>(TONIC+i)%12):[];
+const [LO,HI]=SONG.range||[43,81];
+const cv=$('roll');
+// track view: one lane per track for the whole song, all on one loudness scale; each slice shows its loudest
+// 50 ms, down to 46 dB under the loudest of all, so a quiet or short stray sound shows up
+let LANES=TR.filter(t=>t.id!=='click'&&!t.spare);
+const LANE=30,BINS=200,RANGE=46,ENV={};
+let still=null,stillKey='';
+function env(id){
+ if(ENV[id]||!buf[id]||!dur)return ENV[id];
+ const d=buf[id].getChannelData(0),n=dur*buf[id].sampleRate/BINS,m=Math.round(buf[id].sampleRate*0.05),pk=new Float32Array(BINS);
+ for(let a=0;a<d.length;a+=m){let e=0,c=0;for(let i=a;i<a+m&&i<d.length;i+=3){e+=d[i]*d[i];c++}
+  const k=Math.min(BINS-1,Math.floor(a/n));if(e/c>pk[k])pk[k]=e/c}
+ return ENV[id]=Array.from(pk,v=>10*Math.log10(v+1e-10));
+}
+function lanes(){
+ const el=$('lanes'),dpr=window.devicePixelRatio||1;el.style.height=LANES.length*LANE+2+'px';
+ const w=el.clientWidth,h=el.clientHeight,W=Math.round(w*dpr),H=Math.round(h*dpr);if(!w)return;
+ const key=[W,H,dur,LANES.map(t=>audible(t.id)?1:0).join(''),loopOn()?A+'-'+B:''].join('|');
+ if(key!==stillKey){
+  stillKey=key;still=document.createElement('canvas');still.width=W;still.height=H;
+  const c=still.getContext('2d'),st=getComputedStyle(document.documentElement),E=LANES.map(t=>env(t.id)||[]);
+  const top=Math.max(-90,...E.flat());
+  c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle=st.getPropertyValue('--deep').trim();c.fillRect(0,0,w,h);
+  if(loopOn()){c.fillStyle=`rgba(${st.getPropertyValue('--mark')},.12)`;c.fillRect(A/dur*w,0,(B-A)/dur*w,h)}
+  c.font='600 11px '+st.getPropertyValue('--body');c.textBaseline='top';
+  LANES.forEach((t,j)=>{
+   const y=j*LANE,mid=y+21,on=audible(t.id);
+   if(j%2){c.fillStyle=`rgba(${st.getPropertyValue('--rule')},.025)`;c.fillRect(0,y,w,LANE)}
+   c.globalAlpha=on?.85:.25;c.fillStyle=st.getPropertyValue(t.c).trim();
+   E[j].forEach((v,k)=>{const a=(v-top+RANGE)/RANGE*8;if(a>.4)c.fillRect(k*w/BINS,mid-a,Math.max(1,w/BINS-.5),2*a)});
+   c.globalAlpha=on?1:.55;c.fillStyle=st.getPropertyValue('--ink').trim();
+   c.fillText(t.name+(/_clean$/.test(t.id)?' ('+t.sub+')':''),6,y+2);c.globalAlpha=1;
+  });
+ }
+ if(el.width!==W||el.height!==H){el.width=W;el.height=H}
+ const c=el.getContext('2d'),st=getComputedStyle(document.documentElement);c.setTransform(1,0,0,1,0,0);c.drawImage(still,0,0);
+ if(!dur){c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle=st.getPropertyValue('--acc');c.font='14px '+st.getPropertyValue('--body');c.textAlign='center';c.fillText('No sound loaded yet',w/2,h/2);c.textAlign='start'}
+ if(dur){c.fillStyle=st.getPropertyValue('--acc');c.fillRect(Math.round(pos()/dur*W)-dpr,0,2*dpr,H)}
+}
+$('lanes').addEventListener('click',e=>{if(!dur)return;if(LOOK.lanesTap){const t=LOOK.lanesTap(S,e);if(t!==null)seek(t);return}const el=e.currentTarget,r=el.getBoundingClientRect();seek((e.clientX-r.left-el.clientLeft)/el.clientWidth*dur)});
+window.addEventListener('resize',()=>{if(!playing)draw()});
+function draw(){
+ if($('screen').hidden)return;
+ if(VIEW==='lyrics')return;
+ if(VIEW==='tracks')return LOOK.lanes?LOOK.lanes(S,$('lanes')):lanes();
+ if(LOOK.notes)return LOOK.notes(S,cv);
+ const w=cv.clientWidth,h=cv.clientHeight,dpr=window.devicePixelRatio||1;
+ if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+ const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);
+ const st=getComputedStyle(document.documentElement),col=k=>st.getPropertyValue(k).trim(),rule=a=>`rgba(${col('--rule')},${a})`,mark=a=>`rgba(${col('--mark')},${a})`,body=col('--body'),small=(LOOK.small||12)+'px ';
+ c.fillStyle=col('--deep');c.fillRect(0,0,w,h);
+ const only=LOOK.only?.(),[lo,hi]=LOOK.range?.(only)||[LO,HI],win=w<500?7:11,now=pos(),x0=now-win*0.3,yy=m=>h-14-(m-lo)/(hi-lo)*(h-28),xx=t=>(t-x0)/win*w;
+ SPOT=(x,y)=>[x0+x/w*win,lo+(h-14-y)/(h-28)*(hi-lo),win/w,(hi-lo)/(h-28)];
+ c.font=small+body;c.textBaseline='middle';
+ for(let m=lo;m<=hi;m++){const pc=(m+(HASKEY?0:semis))%12;
+  c.strokeStyle=rule(pc===TONIC?.16:SCALE.includes(pc)?.05:0);
+  c.beginPath();c.moveTo(0,yy(m));c.lineTo(w,yy(m));c.stroke();
+  if(pc===TONIC){c.fillStyle=rule(.4);c.fillText(noteName(m),6,yy(m)-8)}}
+ if(loopOn()){c.fillStyle=mark(.08);c.fillRect(xx(A),0,xx(B)-xx(A),h)}
+ c.strokeStyle=rule(.07);
+ const bars=CH.bars&&CH.bars.length?CH.bars:BEATS.filter((b,k)=>isDown(k));
+ for(const b of bars){if(b<x0||b>x0+win)continue;c.beginPath();c.moveTo(xx(b),26);c.lineTo(xx(b),h);c.stroke()}
+ c.font='600 17px '+col('--face');
+ (CH.chords||[]).forEach(([t,n],k)=>{const nt=CH.chords[k+1]?CH.chords[k+1][0]:dur;if(nt<x0||t>x0+win)return;
+  const on=t<=now&&now<nt;c.fillStyle=on?col('--acc'):`rgba(${col('--pen')},.75)`;
+  c.fillText(named(n),Math.max(xx(t)+4,on?Math.min(xx(now)+6,xx(nt)-30):xx(t)+4),14);
+  c.fillStyle=mark(.35);c.fillRect(xx(t),2,2,22)});
+ c.font=small+body;
+ const show_={harmony:audible('harmony'),female:audible('female'),male:audible('male'),melody:audible('melody'),low:audible('low')||audible('low_clean'),middle:audible('middle')||audible('middle_clean'),high:audible('high')||audible('high_clean')},show=LOOK.show?.(show_,only)||show_;
+ [['harmony','--high',10],['male','--low',9],['female','--high',9],['melody','--mel',7],['low','--low',10],['middle','--middle',10],['high','--high',10]].forEach(([k,v,th])=>{
+  if(only&&!only.includes(k)){delete SEEN[k];return}
+  const color=col(v);
+  (NOTES[k]||[]).forEach(([s,e,m])=>{if(e<x0||s>x0+win)return;
+   const a=xx(s),b=xx(e),y=yy(m),act=s<=now&&e>=now;
+   c.globalAlpha=show[k]?(act?1:k==='melody'?0.6:0.75):0.18;c.fillStyle=color;if(show[k])SEEN[k]=1;else delete SEEN[k];
+   c.beginPath();c.roundRect?c.roundRect(a,y-th/2,Math.max(3,b-a),th,th/2):c.rect(a,y-th/2,Math.max(3,b-a),th);c.fill();
+   if(show[k]&&b-a>26){c.globalAlpha=act?1:0.8;c.fillStyle=col('--ink');c.fillText(noteName(m),a+2,y-13)}});
+ });
+ LOOK.over?.(c,xx,yy);
+ if(HEARD&&performance.now()<HEARD.until){const t=noteName(HEARD.m);c.globalAlpha=1;c.font='600 16px '+body;
+  const tw=c.measureText(t).width+20,x=Math.max(4,Math.min(w-tw-4,xx(HEARD.t)-tw/2)),y=Math.max(18,yy(HEARD.m)-24);
+  c.fillStyle=col('--acc');c.beginPath();c.roundRect?c.roundRect(x,y-14,tw,28,14):c.rect(x,y-14,tw,28);c.fill();c.fillStyle=col('--deep');c.fillText(t,x+10,y+1);c.font=small+body}
+ c.globalAlpha=1;c.strokeStyle=col('--acc');c.lineWidth=2;c.beginPath();c.moveTo(xx(now),0);c.lineTo(xx(now),h);c.stroke();c.lineWidth=1;
+}
+const ro=new ResizeObserver(draw);ro.observe(cv);
+// tap a note in the display to hear it, for finding a starting pitch; a finger covers about 20 points either way
+let SPOT=null,HEARD=null,tapped=null;const SEEN={};
+async function hearNote(e){
+ if(!SPOT||!ctx)return;const r=cv.getBoundingClientRect(),[t,p,dt,dp]=SPOT(e.clientX-r.left-cv.clientLeft,e.clientY-r.top-cv.clientTop);
+ let best=null,near=1;
+ for(const k in SEEN)for(const note of NOTES[k]||[]){const [s,n,m]=note,d=Math.hypot(Math.max(0,s-t,t-n)/dt/20,(m-p)/dp/20);if(d<near){near=d;best=[Math.max(s,Math.min(n,t)),m,k,note]}}
+ if(LOOK.tapped?.(best&&best[2],best&&best[3],t,Math.round(p)))return;
+ if(best)hear(best[0],best[1]);
+}
+async function hear(t,m){
+ if(!ctx)return;
+ if(ctx.state!=='running'){try{await ctx.resume()}catch(e){return}}
+ if(tapped){try{tapped.stop()}catch(e){}}
+ const at=ctx.currentTime+0.02,o=ctx.createOscillator(),v=ctx.createGain();tapped=o;o.type='triangle';o.frequency.value=440*2**((m+semis-69)/12);
+ v.gain.setValueAtTime(0,at);v.gain.linearRampToValueAtTime(0.35,at+0.02);v.gain.setValueAtTime(0.35,at+0.9);v.gain.linearRampToValueAtTime(0,at+1.4);
+ o.connect(v);v.connect(ctx.destination);o.start(at);o.stop(at+1.5);
+ HEARD={t,m,until:performance.now()+1500};draw();setTimeout(()=>{if(!playing)draw()},1550);
+}
+cv.addEventListener('click',hearNote);
+// save the song as it is set now, sound for sound, as a file
+let DL=null;
+async function mixFile(){
+ const c=new OfflineAudioContext(1,Math.ceil((dur/rate+0.3)*ctx.sampleRate),ctx.sampleRate),m=c.createDynamicsCompressor();m.threshold.value=-3;m.ratio.value=12;
+ if(bent()&&keeper){
+  await c.audioWorklet.addModule(MODULE);const k=new AudioWorkletNode(c,'key-keeper',{outputChannelCount:[2],processorOptions:{rate,semis}});
+  m.connect(k);k.connect(c.destination);
+ }else m.connect(c.destination);
+ for(const t of TR){if(!buf[t.id]||!audible(t.id))continue;const s=c.createBufferSource(),v=c.createGain();s.buffer=buf[t.id];s.playbackRate.value=rate;v.gain.value=g(vol[ctl(t.id)]);s.connect(v);v.connect(m);s.start(0)}
+ const out=await c.startRendering();return wavFile([out.getChannelData(0)],out.sampleRate);
+}
+$('keepMix').addEventListener('click',async()=>{
+ const b=$('keepMix'),say=t=>{$('sSay').textContent=t};if(!TR.some(t=>buf[t.id]&&audible(t.id)))return say('Every part is off, so there is nothing to save.');
+ b.disabled=true;say('Making the file. This takes a few seconds.');
+ try{await DL.save({filename:wavFile.named(SONG.title,rate<1?Math.round(rate*100)+'%':'',semis?'key '+KC.said(semis).toLowerCase():''),data:new Blob([await mixFile()],{type:'audio/wav'})});say('Saved.')}
+ catch(e){say('The file was not saved'+(e&&e.message?': '+e.message:'.'))}
+ b.disabled=false;
+});
+
+// load
+try{
+ NOTES=FOUNDNOTES=await getJSON('notes.json')||{};LOOK.foundNotes?.();
+ const bj=await getJSON('beats.json');if(bj)BEATS=bj.beats||[];
+ const chj=await getJSON('chords.json');
+ if(chj&&chj.chords&&chj.chords.length){CH=chj;FOUND=chj.chords}
+ KEPT=saver({claude:window.claude,field:'chords',read:CE.clean,write:CE.pack,local:{get:()=>{try{return JSON.parse(localStorage.getItem(KEY+'-chords'))}catch(e){return null}},set:v=>{try{localStorage.setItem(KEY+'-chords',JSON.stringify(v))}catch(e){}}},
+  show:l=>{past=[];shown(l)},say:t=>{say(t);if(KEPT)editor()}});
+ HOME=KC.home(FOUND,end());
+ FOUNDPARTS=PARTS=SP.clean((((await getJSON('sections.json'))||{}).sections||[]).map(([t,n])=>({t,n})))||[];
+ PARTKEPT=saver({claude:window.claude,field:'sections',read:SP.clean,write:SP.pack,local:{get:()=>{try{return JSON.parse(localStorage.getItem(KEY+'-sections'))}catch(e){return null}},set:v=>{try{localStorage.setItem(KEY+'-sections',JSON.stringify(v))}catch(e){}}},
+  show:l=>{ppast=[];PARTS=l||FOUNDPARTS;partsShow();partEditor()},say:t=>{$('pSay').textContent=t;if(PARTKEPT)partEditor()}});
+ $('parts').hidden=!BEATS.length;partsShow();
+ (window.INAPP?Promise.resolve(window.INAPP):window.claude?.use?.('downloads'))?.then(d=>{DL=d;$('keepMix').hidden=!d}).catch(()=>{});
+ WORDS=((await getJSON('words.json'))||{}).words||[];FINDS=Lyrics.finds(await getJSON('found.json'));
+ LYRKEPT=saver({claude:window.claude,field:'lyrics',read:Lyrics.read,write:v=>v,local:{get:()=>{try{return JSON.parse(localStorage.getItem(KEY+'-lyrics'))}catch(e){return null}},set:v=>{try{localStorage.setItem(KEY+'-lyrics',JSON.stringify(v))}catch(e){}}},
+  show:v=>{LYR=v;pinned=[];if(!pasting)wordsShow()},say:t=>{$('wSay').textContent=t;if(LYRKEPT)wordsTools()}});
+ wordsShow();
+ const lost=l=>(l||[]).filter(f=>f.from.every(k=>k!=='click'&&TR.some(t=>t.id===k)));
+ FIXKEPT=saver({claude:window.claude,field:'fixes',read:Fixes.read,write:v=>v,local:{get:()=>{try{return JSON.parse(localStorage.getItem(KEY+'-fixes'))}catch(e){return null}},set:v=>{try{localStorage.setItem(KEY+'-fixes',JSON.stringify(v))}catch(e){}}},
+  show:l=>{endTry();FIXES=lost(l);retune();cleanUI()},say:t=>{$('cKept').textContent=t;if(FIXKEPT)cleanUI()}});
+ try{AWAY=lost(Fixes.read(JSON.parse(localStorage.getItem(KEY+'-away')))||[])}catch(e){}
+ DESK=Fixes.desk({claude:window.claude,text:'Clean up the separation of this song, please. I pressed the button and agreed to send its tracks to Google.',show:t=>{TOLD={...t,fixes:lost(t.fixes),seen:lost(t.seen)};cleanUI()}});
+ $('edit').hidden=!FOUND.length&&!BEATS.length;chordUI(0);
+ draw();
+ try{ctx=new AudioContext({sampleRate:32000})}catch(e){ctx=new AudioContext()}
+ master=ctx.createDynamicsCompressor();master.threshold.value=-3;master.ratio.value=12;master.connect(ctx.destination);
+ $('fret').hidden=!FOUND.length;try{await loadKeeper();$('speed').hidden=$('key').hidden=false;dials();route()}catch(e){rate=1;semis=0;keeper=null;dials();$('noslow').hidden=false;$('noslow').firstChild.textContent='Slowing down and changing key are not available here ('+e.message+').'}
+ TICK={acc:mkTick(1760,45,0.22),beat:mkTick(1175,40,0.13)};
+ let got=0;const real=TR.filter(t=>!t.spare),total=real.length;
+ await Promise.all(real.map(async t=>{
+  const r=await fetch('audio/'+t.id+'.mp3');if(!r.ok)throw new Error(t.id+' '+r.status);
+  buf[t.id]=await ctx.decodeAudioData(await r.arrayBuffer());
+  gain[t.id]=ctx.createGain();gain[t.id].gain.value=off_(t.id)?0:g(vol[ctl(t.id)]);gain[t.id].connect(master);
+  got++;$('status').textContent=`Loading the parts… ${got} of ${total}`;
+ }));
+ dur=Math.min(...real.map(t=>buf[t.id].duration));if(FIXES.length)retune();cleanUI();$('seek').max=dur;
+ $('play').disabled=false;editor();wordsShow();$('status').textContent='Ready. Set the levels, then press Play.';ui();draw();
+}catch(e){$('status').textContent='Could not load the audio: '+e.message}
+})();
+</script>
+</body>
+</html>

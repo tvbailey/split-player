@@ -1,0 +1,166 @@
+/* The song page on one screen: where everything sits, a dark and a light set of colors, and a color for each song. The pieces are put in place by one.js. */
+html.one{
+  --top:#66211d;--bg:#3a0f12;--deep:#22080a;--panel:#4a1719;--dim:#e3c0b2;--song:#a3231c;--line:#8a5048;--ink:#ffeedd;--acc:#ffc861;--edge:#fff;--well:rgb(0 0 0/.24);--soft:rgb(31 7 8/.26);--tint:38%;--rule:255,226,205;--mark:255,200,97;--pen:255,238,221;
+  --face:"DM Serif Display",Georgia,serif;--body:Figtree,system-ui,sans-serif;--dark:#1f0708;--glass:rgb(255 255 255/.085);--glass2:rgb(255 255 255/.12);
+  --mel:#ffd9c2;--high:#ff8f7e;--low:#f7c14b;--middle:#f7a8c4;--middlec:#e6c8f2;--ldg:#f2713d;--gtr:#d9a566;--bas:#7fc4ae;--drm:#cbb3ac;--pno:#b9c47c;--oth:#93b4e6;--clk:#e6d36a;--own:#e39bd0;--sp1:#e8837b;--sp2:#8ecf9d;--sp3:#c9b0f0;
+  --icon-top:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 5h3v14H5zM20 5v14L9 12z'/%3E%3C/svg%3E");
+  --icon-play:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 4v16l13-8z'/%3E%3C/svg%3E");
+  --icon-pause:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 4h4v16H6zM14 4h4v16h-4z'/%3E%3C/svg%3E");
+  height:100%;
+
+  /* the song's own color: the page in the dark set, the chord and the touches of color in the light one */
+  &[data-ground="1"]{--top:#0f565b;--bg:#0a3138;--deep:#061c21;--panel:#12454d;--dim:#b5d3d1;--song:#0b666c}
+  &[data-ground="2"]{--top:#25468a;--bg:#152850;--deep:#0b1530;--panel:#1f3769;--dim:#bfcbe8;--song:#1f4fa8}
+  &[data-ground="3"]{--top:#83460f;--bg:#48260a;--deep:#281405;--panel:#5b310f;--dim:#ecc9a4;--song:#944700}
+  &[data-ground="4"]{--top:#5f2a56;--bg:#371633;--deep:#1e0b1c;--panel:#481e43;--dim:#e2bfdb;--song:#862c78}
+  &[data-ground="5"]{--top:#475466;--bg:#28313d;--deep:#161b23;--panel:#35404e;--dim:#c5cedb;--song:#46566e}
+  &[data-ground="6"]{--top:#24552f;--bg:#13321c;--deep:#0a1b0f;--panel:#1c4426;--dim:#bcd5bf;--song:#1f6838}
+  &.light{color-scheme:light;
+    --top:color-mix(in srgb,var(--song) 20%,#fff);--bg:#fff;--deep:#f4f2ef;--panel:#fff;--ink:#16130f;--dim:#5c554e;--acc:var(--song);--rule:22,19,15;--mark:206,132,20;--pen:22,19,15;
+    --dark:#fff;--glass:rgb(22 19 15/.065);--glass2:rgb(22 19 15/.1);--edge:#16130f;--well:rgb(22 19 15/.05);--soft:rgb(255 255 255/.42);--tint:24%;
+    --mel:#3b3733;--high:#b8322a;--low:#856000;--middle:#a8326f;--middlec:#74429c;--ldg:#b34710;--gtr:#6b4a30;--bas:#1a7060;--drm:#6e625c;--pno:#53680f;--oth:#2f62a8;--clk:#6e6200;--own:#983880;--sp1:#ad3e35;--sp2:#2a743c;--sp3:#6848b2;
+    & #play{background:var(--song)} & #chNow{color:var(--song)} & .lev .mark{border-color:#fff;background:linear-gradient(90deg,var(--ink) 1px,#0000 0)} & .sheet{box-shadow:0 -6px 30px rgb(22 19 15/.25)} & #status{box-shadow:0 1px 8px rgb(22 19 15/.3)}
+    & .verse{--k:#2f62a8} & .chorus{--k:#b8401c} & .pre{--k:#a8326f} & .bridge{--k:#6848b2} & .solo{--k:#806000} & .ends{--k:#7a5b4c} & .other{--k:#6e625c}
+  }
+
+  & body{height:100%;overflow:hidden;background:linear-gradient(var(--top),var(--bg) 45%,var(--deep)) fixed;color:var(--ink);font:500 16px/1.3 var(--body)}
+  & body>:not(#one,script){display:none}
+  & *{-webkit-tap-highlight-color:transparent}
+  & button{font:500 16px/1.2 var(--body);color:inherit;background:none;border:0;min-height:44px;min-width:44px;padding:0 10px;border-radius:12px}
+  & :is(button,input,textarea,[tabindex]):focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+  & button.on,& button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
+  & h2{font:400 21px/1.1 var(--face);margin:0}
+
+  & #one{height:100vh;height:100dvh;max-width:1240px;margin:auto;padding:4px 14px 0;display:grid;grid-template:auto auto auto minmax(0,1fr) auto auto/minmax(0,1fr)}
+  & #oTop{grid-row:1} & #oStrip{grid-row:2} & #oNow{grid-row:3} & #oStage{grid-row:4} & #oViews{grid-row:5} & #oGo{grid-row:6}
+  & :where(#one>*){grid-column:1} & #oShade,& .sheet{grid-row:4/6;z-index:4}
+
+  /* the song's name, and where it is */
+  & #oTop{display:flex;align-items:center;gap:8px}
+  & #oTop h1{font:400 23px/1.15 var(--face);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+  & #oWhere{flex:1 0 auto;max-width:62%;display:flex;color:var(--dim);font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums} & #oWhere span{overflow:hidden;text-overflow:ellipsis} & #oWhere b{font-weight:500;flex:none;white-space:pre}
+  & #oMenu{margin:0 -6px 0 auto} & #oHome{flex:none;width:44px;margin:0 -10px 0 -14px;padding:0 0 4px;font-size:32px;line-height:1} @media(max-width:480px){& #oHome+h1{font-size:21px}}
+
+  /* the song, end to end */
+  & #oStrip{position:relative;height:44px;touch-action:none;cursor:pointer;border-radius:8px;user-select:none;-webkit-user-select:none}
+  & #oParts i{position:absolute;top:0;bottom:0;display:grid;place-items:center;font:600 13px/1 var(--body);white-space:nowrap;overflow:hidden;border-radius:4px;color:var(--ink);background:color-mix(in srgb,var(--k) var(--tint),var(--bg))}
+  & #oParts i.on{background:var(--k);color:var(--dark)}
+  & .verse{--k:#8fb8e8} & .chorus{--k:#ff9e7a} & .pre{--k:#e9a8bd} & .bridge{--k:#b9a4ec} & .solo{--k:#f4cf5e} & .ends{--k:#c9a08f} & .other{--k:#d3b9ae}
+  & #oHead{position:absolute;left:0;top:-4px;bottom:-4px;width:3px;margin-left:-1px;background:var(--edge);border-radius:2px;pointer-events:none;box-shadow:0 0 0 2px var(--bg);will-change:transform}
+  & #oRing{position:absolute;top:-3px;bottom:-3px;border:3px solid var(--edge);border-radius:8px;pointer-events:none}
+  & #oRing b{position:absolute;top:50%;width:44px;height:44px;margin-top:-22px;pointer-events:auto;touch-action:none;cursor:ew-resize}
+  & #oRing b::after{content:"";position:absolute;top:9px;width:10px;height:26px;border-radius:5px;background:var(--edge);box-shadow:0 0 0 2px var(--bg)}
+  & #oRing b:first-child{right:calc(100% - 9px)} & #oRing b:first-child::after{right:4px} & #oRing b:last-child{left:calc(100% - 9px)} & #oRing b:last-child::after{left:4px}
+
+  /* the chord now, and the ones coming */
+  & #oNow{display:flex;align-items:flex-end;gap:12px;padding:12px 0 8px;min-height:66px}
+  & #chNowWrap,& #chNextWrap{font-size:0} & #chNow{font:400 54px/.85 var(--face);display:block;min-width:76px;white-space:nowrap}
+  & #oNext{flex:1;display:flex;flex-wrap:wrap;height:42px;gap:0 14px;overflow:hidden;font-size:22px;line-height:1}
+  & #chNext{font:500 22px/1 var(--body);display:block} & #chIn{display:block;font-size:13px;line-height:1.2;color:var(--dim);margin-top:3px;white-space:nowrap}
+  & #oThen{display:contents} & #oThen span{opacity:.72} & #oThen span+span{opacity:.55}
+  & #oTune{background:var(--glass2);border-radius:22px;padding:0 14px;margin-left:auto;white-space:nowrap} & #oTune span{display:block}
+
+  /* the middle: one thing at a time */
+  & #oStage{position:relative;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);container-type:size}
+  & .pane{display:none;position:relative;overflow-y:auto;overscroll-behavior:contain;padding-bottom:6px} & .pane.on{display:block}
+  & .none{color:var(--dim)}
+  & #status{position:absolute;left:0;right:0;bottom:4px;z-index:2;margin:0 auto;width:fit-content;max-width:100%;min-height:0;padding:8px 14px;border-radius:12px;background:var(--panel);color:var(--ink);font-size:14px;pointer-events:none;box-shadow:0 2px 12px #0008}
+  & #status:is(.quiet,:empty),&:has(#play.going) #status{display:none}
+
+  /* the mix: the row is the slider */
+  & #oTools{display:flex;justify-content:space-between;color:var(--dim)} & #oTools button{color:var(--dim)} & #levels{margin-left:-10px} & #levels:disabled{opacity:.5}
+  & .opener{padding:0 4px} & .opener::after{margin-left:2px}
+  & .tracks{gap:4px;grid-auto-rows:clamp(44px,calc((100cqh - 50px)/var(--rows,9) - 4px),60px)}
+  & .trk{display:grid;grid-template-columns:minmax(0,1fr) 54px 54px;gap:4px;padding:0;border:0;border-radius:0;background:none;align-items:stretch}
+  & .trk button{width:auto;height:100%;border-radius:10px;background:var(--glass);font-size:14px} & .trk button.on{background:var(--ink);color:var(--bg)} & .trk .m.on{background:var(--acc);color:var(--dark)}
+  & .lev{position:relative;border-radius:10px;overflow:hidden;background:var(--glass);touch-action:pan-y;cursor:ew-resize;user-select:none;-webkit-user-select:none;--at:calc(var(--v,0)*100%)}
+  & .trk:has(span.s) .lev{grid-column:1/3} & .trk:has(span.s) .mark{display:none} & span.s{display:none}
+  & .lev:has(input:focus-visible){outline:3px solid var(--ink);outline-offset:1px}
+  & .lev u{position:absolute;inset:0 auto 0 0;width:var(--at);background:var(--c);border-right:3px solid var(--edge)}
+  & .sound{position:absolute;inset:auto 0 0;height:15px;-webkit-mask:var(--shape,linear-gradient(#0000,#0000)) 0 0/100% 100% no-repeat;mask:var(--shape,linear-gradient(#0000,#0000)) 0 0/100% 100% no-repeat;background:linear-gradient(90deg,var(--soft) var(--at),color-mix(in srgb,var(--c) 45%,#0000) 0)}
+  & .mark{position:absolute;inset:auto 0 0;height:15px;border-left:2px solid var(--edge);pointer-events:none}
+  /* the words are dark over the color and light past it, wherever the edge falls */
+  & .lev :is(.nm,output){position:absolute;inset:0;display:flex;align-items:center;padding:0 12px 5px;pointer-events:none;color:#0000;background:linear-gradient(90deg,var(--dark) var(--at),var(--ink) 0);-webkit-background-clip:text;background-clip:text}
+  & .lev output{justify-content:flex-end;padding-right:10px;font-size:13px}
+  & .lev .nm{gap:8px;padding-right:52px;white-space:nowrap} & .lev .nm b{flex:none;font-weight:600} & .lev .nm small{display:none;font-size:13px;color:#0000;overflow:hidden;text-overflow:ellipsis} & .trk:is(.lists,[id$=_clean]) .nm small{display:block}
+  & .lev input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0!important;pointer-events:none}
+  & .trk.muted :is(.nm,output){opacity:1;background-image:linear-gradient(var(--dim),var(--dim))} & .trk.muted u{opacity:.2} & .trk.muted .sound{opacity:.6}
+
+  & #pick{margin:0 0 10px} & #pick p{color:var(--dim)} & #full{background:var(--glass2);color:var(--ink);font-size:15px;padding:0 16px;border-radius:22px} & #chips button{background:var(--glass);color:var(--dim);font-size:14px;border-radius:22px;padding:0 14px} & #chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+
+  /* every part over the whole song: lines on one scale, the section edges and the place in the song down through them all */
+  & #tAll{position:relative;display:grid;gap:4px;touch-action:pan-y;user-select:none;-webkit-user-select:none;grid-auto-rows:max(44px,calc((100cqh - 6px - var(--bar,0px))/var(--n,8) - 4px))} & .close #tAll{--bar:46px} & :is(#tAll,#tOne,#tBar,#oLook)[hidden]{display:none}
+  & #tBar{position:sticky;bottom:0;display:flex;align-items:center;justify-content:space-between;margin-top:4px;padding-left:12px;border-radius:12px;background:var(--deep);color:var(--dim);font-variant-numeric:tabular-nums} & #tWhole{background:var(--glass2);color:var(--ink);padding:0 16px;font-size:15px}
+  & #tLong{position:absolute;inset:0 auto 0 0;width:100%} & #oLook{position:absolute;bottom:-5px;height:3px;border-radius:2px;background:var(--acc);pointer-events:none}
+  & #tAll{--names:92px} & .trow{display:grid;grid-template:minmax(0,1fr)/var(--names) minmax(0,1fr);gap:6px;min-height:0} & .trow button{border-left:5px solid var(--c);border-radius:8px;background:var(--glass);padding:0 3px 0 6px;font-size:14px;line-height:1.15;text-align:left;overflow-wrap:anywhere}
+  & .trow canvas{width:100%;height:100%;display:block;border-radius:6px;background:var(--well);cursor:pointer} & .muted:is(.trow,#tOne) canvas{opacity:.35} & .trow.muted button{color:var(--dim)}
+  & #tOver{position:absolute;inset:0 0 0 calc(var(--names) + 6px);pointer-events:none;overflow:hidden} & #tOver .mark{height:auto;top:0} & .edge{position:absolute;inset:0 auto 0 0;width:1px;background:rgba(var(--rule),.38)} & #tLoop{position:absolute;inset:0 auto 0 0;background:rgba(var(--mark),.2)} & #tLoop[hidden]{display:none}
+  /* one part, large */
+  & #tOne{height:100%;display:grid;grid-template-rows:auto minmax(80px,1fr) auto;gap:6px} & #tHead{display:flex;align-items:center;gap:10px} & #tName{flex:1;min-width:0;font-size:20px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  & :is(#tHead,#tZoom) button{background:var(--glass2)} & #tSolo[aria-pressed=true]{background:var(--ink)} & #tBack{white-space:nowrap} & #tSolo{min-width:72px}
+  & #tWave{position:relative;overflow:hidden;border-radius:12px;background:var(--deep);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none} & #tPic{position:absolute;inset:0;width:100%;height:100%;display:block} & #tNow{position:absolute;left:0;top:0;bottom:24px;width:2px;margin-left:-1px;background:var(--edge);pointer-events:none} & #tNow[hidden]{display:none}
+  & #tZoom{display:flex;align-items:center;justify-content:space-between;color:var(--dim);font-variant-numeric:tabular-nums} & #tZoom button{min-width:76px;font-size:22px;color:var(--ink)} & #tZoom button:disabled{opacity:.45}
+
+  /* chords, four bars to a line */
+  & #oChart{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;position:relative} & #oWords{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px} & #oWords button{background:var(--glass2);font-size:15px;padding:0 16px;border-radius:22px}
+  & #o-lyrics:not(.bare) :is(#oChart,#oWords),& .bare #wordsBox{display:none}
+  & :is(#oChart,.gap) h2{margin:10px 0 2px} & #oChart h2:first-child{margin-top:0} & :is(#oChart,.gap) h2 button{font:inherit;color:inherit;padding:0;text-align:left;width:auto}
+  & :is(#oChart,.gap) .line{display:grid;grid-template-columns:30px repeat(4,minmax(0,1fr));gap:3px;margin-bottom:3px;height:auto} & .line small{color:var(--dim);font-size:13px;align-self:center}
+  & :is(#oChart,.gap) .line button{background:var(--glass);border-radius:8px;font:500 20px/1.2 var(--body);color:var(--ink);min-height:48px;padding:0 2px;overflow:hidden;text-align:center} & :is(#oChart,.gap) .line button.many{font-size:15px}
+  & :is(#oChart,.gap) .line button.on{background:var(--ink);color:var(--bg);font-weight:600}
+  & #lines .gap{height:auto;padding:2px 0 14px} & .w{display:inline-block} & .w i{display:block;font:600 15px/1.2 var(--body);color:var(--acc);padding-right:6px;white-space:nowrap}
+
+  /* the page's own words */
+  & #o-lyrics.on{display:flex;flex-direction:column}
+  & #wordsBox,& #wShow,& #wPaste{flex:1;display:flex;flex-direction:column;min-height:0} & #words{flex:1;min-height:150px;background:none;border:0;border-radius:0} & #words.fixing{outline:2px solid var(--acc);outline-offset:-2px;border-radius:12px}
+  & #lines{height:100%;padding:0} & #lines button{min-height:44px;font:500 21px/1.25 var(--body);padding:8px 10px;color:var(--dim)} & #lines button.on{background:none;color:var(--ink);font-weight:600} & #lines h3{font:400 20px/1.1 var(--face);color:var(--ink)}
+  & .wtools{margin-top:6px} & .wtools button{background:var(--glass2);font-size:15px} & .wtools button.on{background:var(--ink)} & #wText{flex:1;min-height:150px;background:var(--well)}
+  & :is(#wHow,#wSay){margin:6px 0 0} & #wSay:empty,& #wHow:empty{display:none}
+
+  /* the page's own notes, and a voice alone */
+  & #o-notes.on{display:grid;grid-template-rows:auto minmax(150px,1fr);grid-auto-rows:auto;gap:6px} & #roll{height:100%;border:0;border-radius:12px;background:var(--deep)}
+  & #nTop{display:flex;gap:4px;font-size:14px} & #nTop button{font-size:14px} & #nHow{display:flex;margin-right:auto;border-radius:12px;background:var(--glass)} & :is(#nUndo,#nFix){background:var(--glass2)} & #nTop #nFix[aria-pressed=true]{background:var(--acc);color:var(--dark)} & :is(#nTop,#nDo,#oSingers) button:disabled{opacity:.45}
+  & #nPic{position:relative;min-height:0} & #nStaff{position:absolute;inset:0;overflow:hidden auto;overscroll-behavior:contain;border-radius:12px;background:var(--deep);padding:0 8px} & #nPaper{color:var(--ink)} & #nPaper .none{padding:14px 6px}
+  & #nPaper :is(.sung,.sung *){fill:var(--acc)} & #nPaper :is(.picked,.picked *){fill:var(--ldg);stroke:var(--ldg);stroke-width:1.6px}
+  & #nSay{margin:0;font-size:14px;color:var(--dim)} & #nSay:empty{display:none}
+  & #nDo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px} & #nDo button{background:var(--glass2);font-size:14px;padding:4px;min-height:48px} & #oSingers.one{grid-template-columns:repeat(4,minmax(0,1fr))}
+  & #o-notes [hidden]{display:none}
+  & #oSingers{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:4px} & #oSingers button{background:var(--glass);border-left:6px solid var(--c);padding:4px 8px;font-size:14px;line-height:1.15;min-height:48px} & #oSingers button[aria-pressed=true]{background:var(--c,var(--acc));color:var(--dark)}
+
+  /* which view, then play */
+  & #oViews{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding-top:6px}
+  & #oGo{display:grid;grid-template-columns:1fr 1fr 76px 1fr 1fr;align-items:center;justify-items:center;padding:6px 0 max(10px,env(safe-area-inset-bottom))}
+  & #oGo :is(#top,#back,#fwd,#play){font-size:0;display:grid;place-items:center;align-content:center} & #oGo :is(#top,#back,#fwd),& #oLoop{min-width:60px}
+  & #back::before{content:"\2212 5 s";content:"\2212 5 s"/"";font-size:16px} & #fwd::before{content:"+5 s";content:"+5 s"/"";font-size:16px}
+  & :is(#top,#play)::before{content:"";width:28px;height:28px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat} & #top{--i:var(--icon-top)}
+  & #play{--i:var(--icon-play);width:68px;height:68px;border-radius:50%;background:var(--ink);color:var(--bg)} & #play::before{width:32px;height:32px} & #play.going{--i:var(--icon-pause)} & #play:disabled{opacity:.45}
+
+  /* the panels, over the middle only */
+  & #oShade{background:#0009;margin:0 -14px}
+  & .sheet{align-self:end;max-height:100%;overflow-y:auto;overscroll-behavior:contain;margin:0 -14px;padding:10px 18px 16px;background:var(--panel);border-radius:22px 22px 0 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+  & .sheet>*{grid-column:1/-1} & .sheet>h2{grid-column:1;font-size:23px} & .sheet>.shut{grid-column:2;grid-row:1;position:sticky;top:0;background:var(--panel);font-weight:600;margin-right:-10px}
+  & .sheet button:not(.shut,.opener){background:var(--glass2)} & .sheet button:is(.on,[aria-pressed=true]){background:var(--ink)!important;color:var(--bg)} & .sheet #clk.on{color:var(--bg)} & .sheet button:disabled{opacity:.45;color:inherit}
+  & .item,& #climb,& #keepMix{width:100%;min-height:48px;margin:0} & #s-menu .item,& #keepMix{text-align:left;padding:0 16px}
+  & .speed{display:grid;grid-template-columns:1fr 52px 124px 52px;gap:4px;margin:0} & .speed span{width:auto;font-size:16px;color:inherit} & .speed button{border-radius:12px!important;min-height:48px;min-width:0!important;padding:0 4px;font-size:17px}
+  & .three{max-width:none;gap:4px} & #s-tune .transport{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:4px} & #loopTxt{margin:0} & #loopTxt,& .note,& #sSay{color:var(--dim);font-size:14px} & .note{margin:4px 0 0;max-width:none}
+  & :is(#editor,#pEdit){background:none;border:0;padding:0;margin:0;max-width:none} & :is(#editor,#pEdit) button{background:var(--glass2);font-size:15px} & :is(#editor,#pEdit) button[aria-pressed=true]{background:var(--ink);color:var(--bg)} & :is(#eName,#pName){background:var(--well)} & .which b{color:var(--ink);font-family:var(--face);font-weight:400} & :is(#eSay,#pSay):empty{min-height:0;margin:0}
+  /* dark or light, and the song's color */
+  & #oSkin{display:grid;grid-template-columns:1fr 1fr;gap:4px} & #oColor{display:grid;grid-template-columns:repeat(7,minmax(0,44px));gap:6px;justify-content:space-between} & #oColor span{grid-column:1/-1;color:var(--dim);font-size:14px} & #oColor button{min-width:0;min-height:0;width:100%;aspect-ratio:1;padding:0;border-radius:50%;background:var(--sw)!important;border:2px solid var(--panel);box-shadow:0 0 0 1px var(--dim)} & #oColor button[aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)} & #oKept{margin:0;color:var(--dim);font-size:14px} & #oKept:empty{display:none}
+  & #clean{border:0;margin:0;padding:0} & #clean p:empty{display:none} & .fix{background:var(--glass);border-color:#0000}
+
+  /* a tablet: the mix, and one of the others beside it */
+  @media(min-width:760px) and (min-height:520px){
+    & #one{padding:8px 24px 0} & #oStrip{height:52px} & #oNow{padding:14px 0 12px} & #chNow{font-size:72px;min-width:120px} & #oNext{height:52px;gap:0 26px} & #oNext,& #chNext{font-size:28px}
+    & #oStage{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px} & .tracks{grid-auto-rows:clamp(44px,calc((100cqh - 50px)/var(--rows,9) - 4px),78px)}
+    & #v-to-mix{display:none} & #oViews{grid-template-columns:repeat(3,1fr)} & #oViews,& .sheet,& #oShade{width:calc(50% - 11px);margin:0 0 0 auto} & #oShade{border-radius:22px 22px 0 0}
+    & #oGo{width:100%;max-width:560px;margin:auto}
+  }
+  /* a phone held sideways: the song and Play on the left, the middle on the right */
+  @media(max-height:519px) and (orientation:landscape){
+    & #one{grid-template:auto auto minmax(0,1fr) auto/minmax(0,5fr) minmax(0,6fr);column-gap:16px}
+    & :is(#oTop,#oStrip,#oNow,#oGo){grid-column:1} & #oNow{align-items:center;align-content:center;flex-wrap:wrap} & #oNext{flex:1 1 90px} & #oGo{grid-row:4} & #oViews{grid-column:2;grid-row:1;padding:0} & #oStage{grid-column:2;grid-row:2/5}
+    & #oShade,& .sheet{grid-column:2;grid-row:1/5;margin:0}
+  }
+  @media(max-height:680px) and (orientation:portrait){& #chNow{font-size:44px} & #oNow{padding:8px 0 6px;min-height:0} & #play{width:58px;height:58px} & .tracks{gap:3px}}
+  @media(prefers-reduced-motion:reduce){& *{transition:none!important}}
+}

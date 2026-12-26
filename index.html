@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#17110f">
+<title>Split Player</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="app.css" rel="stylesheet">
+<script>try{document.documentElement.classList.toggle('light',localStorage.getItem('split-player-light')==='1')}catch(e){}</script>
+</head>
+<body>
+<div class="wrap">
+<header><h1>Split Player</h1><div id="skin" role="group" aria-label="Dark or light"><button id="dark">Dark</button><button id="light">Light</button></div></header>
+<main>
+<ul id="songs"></ul>
+<p id="empty" hidden>No songs on this device yet. Your songs are in your Google Drive.</p>
+<ul id="found"></ul>
+<p id="say" role="status"></p>
+<div class="do"><button id="get" disabled>Get songs from Drive</button><button id="put" hidden>Install the app</button></div>
+</main>
+</div>
+<script src="config.js"></script>
+<script src="store.js"></script>
+<script src="drive.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
