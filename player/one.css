@@ -31,7 +31,7 @@ html.one{
   & button.on,& button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
   & h2{font:400 21px/1.1 var(--face);margin:0}
 
-  & #one{height:100vh;height:100dvh;max-width:1240px;margin:auto;padding:4px 14px 0;display:grid;grid-template:auto auto auto minmax(0,1fr) auto auto/minmax(0,1fr)}
+  & #one{height:100%;max-width:1240px;margin:auto;padding:4px 14px 0;display:grid;grid-template:auto auto auto minmax(0,1fr) auto auto/minmax(0,1fr)}
   & #oTop{grid-row:1} & #oStrip{grid-row:2} & #oNow{grid-row:3} & #oStage{grid-row:4} & #oViews{grid-row:5} & #oGo{grid-row:6}
   & :where(#one>*){grid-column:1} & #oShade,& .sheet{grid-row:4/6;z-index:4}
 
