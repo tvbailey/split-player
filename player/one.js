@@ -230,10 +230,10 @@ else (() => {
       el('div', 'oShade', {hidden: true, onclick: () => shut(true)}),
       sheet('tune', 'Speed, key and loop', $('speed'), $('key'), $('fret'), $('noslow'), $('setA').parentNode, $('loopTxt'), $('climb'), $('clk').parentNode,
         el('button', 'oOrig', {className: 'item', textContent: 'Speed and key as recorded', onclick: () => { if (S.semis()) $('kNow').click(); if (S.rate() < 1) $('rate').click(); }})),
-      sheet('menu', 'More', words('Change a chord', 'chord'), words('Edit sections', 'parts'), words('Clean up the separation', 'clean'),
+      sheet('menu', 'More', words('Change a chord', 'chord'), words('Edit sections', 'parts'), words('Clean up the separation', 'clean'), words('Export', 'save'),
         el('div', 'oSkin', {role: 'group', 'aria-label': 'The page'}, el('button', 'oDark', {textContent: 'Dark', onclick: () => skin(false)}), el('button', 'oLight', {textContent: 'Light', onclick: () => skin(true)})),
-        el('div', 'oColor', {role: 'group', 'aria-label': 'This song\'s color'}, el('span', '', {textContent: 'This song\'s color'}), ...GROUNDS.map(([name, c], i) => { const b = el('button', '', {title: name, 'aria-label': name, onclick: () => { if (hues?.save(i)) { hue = i; painted(); } }}); b.style.setProperty('--sw', c); return b; })), el('p', 'oKept', {role: 'status'}), $('keepMix'), $('sSay'), $('note')),
-      sheet('chord', 'Change a chord', $('editor')), sheet('parts', 'Edit sections', $('pEdit')), sheet('clean', 'Clean up the separation', clean),
+        el('div', 'oColor', {role: 'group', 'aria-label': 'This song\'s color'}, el('span', '', {textContent: 'This song\'s color'}), ...GROUNDS.map(([name, c], i) => { const b = el('button', '', {title: name, 'aria-label': name, onclick: () => { if (hues?.save(i)) { hue = i; painted(); } }}); b.style.setProperty('--sw', c); return b; })), el('p', 'oKept', {role: 'status'}), $('note')),
+      sheet('chord', 'Change a chord', $('editor')), sheet('parts', 'Edit sections', $('pEdit')), sheet('clean', 'Clean up the separation', clean), sheet('save', 'Export', $('export')),
       el('nav', 'oViews', {'aria-label': 'What the middle shows'}, ...VIEWS.map(k => el('button', 'v-to-' + k, {textContent: cap(k), onclick: () => show(k)}))),
       el('div', 'oGo', {role: 'group', 'aria-label': 'Play'}, $('top'), $('back'), $('play'), $('fwd'), el('button', 'oLoop', {textContent: 'Loop', 'aria-pressed': 'false', onclick: loop})),
       el('p', 'oKeys', {'aria-hidden': 'true'}, ...[['Space', 'play'], ['\u2190 \u2192', '5 s'], ['L', 'loop']].map(([k, t]) => el('span', '', {}, el('b', '', {textContent: k}), t)))));
@@ -248,7 +248,8 @@ else (() => {
   function open(k) {
     if (shown) shut(false); else from = document.activeElement;
     shown = k; $('oShade').hidden = $('s-' + k).hidden = false; $('s-' + k).scrollTop = 0;
-    if (k === 'menu') { const [chord, sect] = document.querySelectorAll('#s-menu .item'); chord.hidden = $('edit').hidden; sect.hidden = $('parts').hidden; }
+    if (k === 'menu') { const [chord, sect, , out] = document.querySelectorAll('#s-menu .item'); chord.hidden = $('edit').hidden; sect.hidden = $('parts').hidden; out.hidden = $('keepMix').hidden; }
+    if (k === 'save') S.untry();                                             // a stretch being tried out is not the mix he has set
     if (k === 'chord' && $('editor').hidden) $('edit').click();              // the page opens its editor at the chord playing now
     if (k === 'parts' && $('pEdit').hidden) $('pOpen').click();
     document.querySelector(`#s-${k} .shut`).focus({preventScroll: true});

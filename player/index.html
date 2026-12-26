@@ -229,8 +229,14 @@ h2{font:600 22px/1.2 Fraunces,Georgia,serif;margin:0 0 12px}
 <div id="cOld" class="fixes" hidden></div>
 </div>
 </div>
-<div class="lvl"><button id="levels">Reset levels</button><button id="keepMix" hidden>Save this mix</button></div>
+<div class="lvl"><button id="levels">Reset levels</button></div>
+<div id="export">
+<button id="keepMix" hidden>Save this mix</button>
+<p id="xMix"></p>
+<button id="keepAll" hidden>Save every track</button>
+<p id="xAll" hidden></p>
 <p id="sSay" role="status"></p>
+</div>
 <div class="tracks" id="tracks"></div>
 <p class="note" id="note">The harmony parts are pulled out of the recording, so a faint ghost of the other singing is still in each one. The clean-tone parts are the same notes played back as a plain tone, easier to pick out but without the words. The lead vocal is approximate and may carry a little of the accompaniment. The click follows the player on the recording, speeding up and slowing down with it, with a higher click on beat 1. When the click is up, Play counts you in first (the Count-in button sets 2 bars, 1 bar or none).</p>
 </div>
@@ -254,6 +260,7 @@ h2{font:600 22px/1.2 Fraunces,Georgia,serif;margin:0 0 12px}
 <script src="keys.js"></script>
 <script src="sections.js"></script>
 <script src="wav.js"></script>
+<script src="export.js"></script>
 <script>
 (async()=>{
 const $=id=>document.getElementById(id);
@@ -285,7 +292,7 @@ const LOOK=window.LOOK||{};
 const S={song:SONG,rows:ROWS,tracks:()=>LANES,pos:()=>pos(),dur:()=>dur,env:id=>env(id),buf:id=>buf[id],level:id=>audible(id)?vol[ctl(id)]:0,audible:id=>audible(id),shown:id=>!$('trk-'+id).hidden,
  loop:()=>loopOn()?[A,B]:null,parts:()=>PARTS.length?SP.labels(PARTS).map((n,i)=>[...SP.span(PARTS,i,end()),n]):[],chords:()=>CH.chords||[],bars:()=>bars_(),named:n=>named(n),noteName:m=>noteName(m),
  notes:()=>NOTES,found:()=>FOUNDNOTES,renote:()=>{renote();draw()},cleaned:n=>Fixes.notes(n,FIXES),hear:(t,m)=>hear(t,m),beats:()=>BEATS,playing:()=>playing,semis:()=>semis,home:()=>HOME,seen:()=>SEEN,spot:f=>{SPOT=f},heard:()=>HEARD&&performance.now()<HEARD.until?HEARD:null,
- end:()=>end(),rate:()=>rate,capo:()=>capo,perBar:()=>PB,lines:()=>WL.map((l,i)=>({kind:l.kind,text:l.text,t:AT[i].t})),lineEls:()=>LEL,reworked:()=>reworked(),finds:()=>FINDS.length,sung:()=>WORDS,go:t=>{endTry();calm=0;seek(t)},loopTo:(a,b)=>{A=a;B=b;relooped()}};
+ end:()=>end(),rate:()=>rate,capo:()=>capo,perBar:()=>PB,lines:()=>WL.map((l,i)=>({kind:l.kind,text:l.text,t:AT[i].t})),lineEls:()=>LEL,reworked:()=>reworked(),finds:()=>FINDS.length,sung:()=>WORDS,go:t=>{endTry();calm=0;seek(t)},untry:()=>{if(!trying)return;if(playing)play();endTry()},loopTo:(a,b)=>{A=a;B=b;relooped()}};
 LOOK.redraw=()=>{stillKey='';ui();draw()};
 let CNT=saved.cnt??2;
 let A=saved.A??null,B=saved.B??null;
@@ -305,7 +312,7 @@ $('tracks').innerHTML=ROWS.map(t=>`<div class="trk" id="trk-${t.id}" style="--c:
  ${t.id==='click'?'<span class="s"></span>':`<button class="s" id="s-${t.id}" aria-pressed="false" aria-label="Solo ${t.name} ${t.sub}">Solo</button>`}
  <button class="m" id="m-${t.id}" aria-pressed="false" aria-label="Mute ${t.name} ${t.sub}">Mute</button></div>`).join('');
 
-let ctx,master,dur=0,gain={},src=[],playing=false,t0=0,off=0,raf=0;
+let DL=null,saving=false,ctx,master,dur=0,gain={},src=[],playing=false,t0=0,off=0,raf=0;
 const g=v=>(v/100)**2*1.6;
 // solo: only the soloed parts sound, even a muted one; the click keeps its own switch
 const off_=id=>id!=='click'&&ROWS.some(t=>solo[t.id])?!solo[ctl(id)]:mute[ctl(id)];
@@ -336,7 +343,18 @@ function showParts(){
  ROWS.forEach(t=>applyVol(t.id));
 }
 function foldTxt(){
+ saveTxt();
  $('moreTxt').textContent=$('extras').hidden?[rate<1?Math.round(rate*100)+'% speed':'',semis?'Key '+KC.said(semis).toLowerCase():'',loopOn()?`Loop ${fmt(A)} to ${fmt(B)}`:'',audible('click')?'Click on':''].filter(Boolean).join(', '):'';
+}
+// what the two ways to save would hold right now
+function inMix(){
+ const here=TR.filter(t=>t.id!=='click'&&!unused(t)),said=on=>here.filter(t=>audible(t.id)===on).map(t=>Export.plain(t.name)+(/_clean$/.test(t.id)?' ('+t.sub+')':''));
+ return{on:said(true),off:said(false),rate,key:semis?KC.said(semis).toLowerCase():''};
+}
+function saveTxt(){
+ const m=inMix();$('xMix').textContent='One file, as the faders are now. '+Export.says(m)+(m.on.length&&audible('click')?' The click is on.':'');
+ $('xAll').textContent='A zip with one file for each part'+(TR.some(t=>t.id==='click')?' and the click':'')+', your moves included, all lined up. At the recorded speed and key, whatever is set here.'+(dur?' About '+Export.size(TR.filter(t=>buf[t.id]).length,dur,ctx.sampleRate)+'.':'');
+ $('keepMix').disabled=saving||!dur||!TR.some(t=>buf[t.id]&&audible(t.id));$('keepAll').disabled=saving||!dur;
 }
 function fold(btn,box,open){$(box).hidden=!open;$(btn).setAttribute('aria-expanded',open)}
 $('more').addEventListener('click',()=>{fold('more','extras',$('extras').hidden);foldTxt();save()});
@@ -874,7 +892,6 @@ async function hear(t,m){
 }
 cv.addEventListener('click',hearNote);
 // save the song as it is set now, sound for sound, as a file
-let DL=null;
 async function mixFile(){
  const c=new OfflineAudioContext(1,Math.ceil((dur/rate+0.3)*ctx.sampleRate),ctx.sampleRate),m=c.createDynamicsCompressor();m.threshold.value=-3;m.ratio.value=12;
  if(bent()&&keeper){
@@ -884,13 +901,25 @@ async function mixFile(){
  for(const t of TR){if(!buf[t.id]||!audible(t.id))continue;const s=c.createBufferSource(),v=c.createGain();s.buffer=buf[t.id];s.playbackRate.value=rate;v.gain.value=g(vol[ctl(t.id)]);s.connect(v);v.connect(m);s.start(0)}
  const out=await c.startRendering();return wavFile([out.getChannelData(0)],out.sampleRate);
 }
-$('keepMix').addEventListener('click',async()=>{
- const b=$('keepMix'),say=t=>{$('sSay').textContent=t};if(!TR.some(t=>buf[t.id]&&audible(t.id)))return say('Every part is off, so there is nothing to save.');
- b.disabled=true;say('Making the file. This takes a few seconds.');
- try{await DL.save({filename:wavFile.named(SONG.title,rate<1?Math.round(rate*100)+'%':'',semis?'key '+KC.said(semis).toLowerCase():''),data:new Blob([await mixFile()],{type:'audio/wav'})});say('Saved.')}
+// every part by itself, his moves included, one after another so a phone never holds them all twice
+async function trackFiles(say){
+ const all=TR.filter(t=>buf[t.id]),names=Export.names(all.map(t=>({id:t.id,name:t.name,sub:t.sub}))),z=Export.zip(new Date()),moves=FIXES,breath=()=>new Promise(r=>setTimeout(r)),inside=Export.plain(SONG.title)||'Song';
+ for(const [i,t] of all.entries()){
+  say(`Making the files: ${i+1} of ${all.length}.`);await breath();
+  if(FIXES!==moves)throw new Error('a move was changed while the files were being made. Try again.');
+  const one=buf[t.id].getChannelData(0).subarray(0,Math.floor(dur*buf[t.id].sampleRate));
+  const file=wavFile([one],buf[t.id].sampleRate,true);await breath();z.add(inside+'/'+names[i],file);
+ }
+ return new Blob(z.done(),{type:'application/zip'});
+}
+async function keepFile(make,named){
+ const say=t=>{$('sSay').textContent=t};if(saving)return;endTry();saving=true;saveTxt();
+ try{const filename=named();await DL.save({filename,data:await make(say)});say(window.INAPP?'Saved. It is in this device\u2019s downloads.':'Saved.')}
  catch(e){say('The file was not saved'+(e&&e.message?': '+e.message:'.'))}
- b.disabled=false;
-});
+ saving=false;saveTxt();
+}
+$('keepMix').addEventListener('click',()=>keepFile(async say=>{say('Making the file. This takes a few seconds.');return new Blob([await mixFile()],{type:'audio/wav'})},()=>wavFile.named(SONG.title,Export.tag(inMix()),rate<1?Math.round(rate*100)+'%':'',semis?'key '+KC.said(semis).toLowerCase():'')));
+$('keepAll').addEventListener('click',()=>keepFile(trackFiles,()=>wavFile.named(SONG.title,'every track').replace(/wav$/,'zip')));
 
 // load
 try{
@@ -905,7 +934,7 @@ try{
  PARTKEPT=saver({claude:window.claude,field:'sections',read:SP.clean,write:SP.pack,local:{get:()=>{try{return JSON.parse(localStorage.getItem(KEY+'-sections'))}catch(e){return null}},set:v=>{try{localStorage.setItem(KEY+'-sections',JSON.stringify(v))}catch(e){}}},
   show:l=>{ppast=[];PARTS=l||FOUNDPARTS;partsShow();partEditor()},say:t=>{$('pSay').textContent=t;if(PARTKEPT)partEditor()}});
  $('parts').hidden=!BEATS.length;partsShow();
- (window.INAPP?Promise.resolve(window.INAPP):window.claude?.use?.('downloads'))?.then(d=>{DL=d;$('keepMix').hidden=!d}).catch(()=>{});
+ (window.INAPP?Promise.resolve(window.INAPP):window.claude?.use?.('downloads'))?.then(d=>{DL=d;$('keepMix').hidden=!d;$('keepAll').hidden=$('xAll').hidden=!d||!window.INAPP}).catch(()=>{});
  WORDS=((await getJSON('words.json'))||{}).words||[];FINDS=Lyrics.finds(await getJSON('found.json'));
  LYRKEPT=saver({claude:window.claude,field:'lyrics',read:Lyrics.read,write:v=>v,local:{get:()=>{try{return JSON.parse(localStorage.getItem(KEY+'-lyrics'))}catch(e){return null}},set:v=>{try{localStorage.setItem(KEY+'-lyrics',JSON.stringify(v))}catch(e){}}},
   show:v=>{LYR=v;pinned=[];if(!pasting)wordsShow();return !pasting},say:t=>{$('wSay').textContent=t;if(LYRKEPT)wordsTools()}});
@@ -928,7 +957,7 @@ try{
   gain[t.id]=ctx.createGain();gain[t.id].gain.value=off_(t.id)?0:g(vol[ctl(t.id)]);gain[t.id].connect(master);
   got++;$('status').textContent=`Loading the parts… ${got} of ${total}`;
  }));
- dur=Math.min(...real.map(t=>buf[t.id].duration));if(FIXES.length)retune();cleanUI();$('seek').max=dur;
+ dur=Math.min(...real.map(t=>buf[t.id].duration));if(FIXES.length)retune();cleanUI();$('seek').max=dur;saveTxt();
  $('play').disabled=false;editor();wordsShow();$('status').textContent='Ready. Set the levels, then press Play.';ui();draw();
 }catch(e){$('status').textContent='Could not load the audio: '+e.message}
 })();
