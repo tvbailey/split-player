@@ -467,7 +467,7 @@ else (() => {
   const ABC = 'https://cdnjs.cloudflare.com/ajax/libs/abcjs/6.4.4/abcjs-basic-min.js';
   let loading = null, staffed = '', staffSay = '', heads = [], bars_ = [], lit = [], litKey = '';      // heads: [note, its drawn pieces]; bars_: [start, line]
   function library() {
-    return loading ||= new Promise((ok, no) => { const s = el('script', '', {src: ABC, onload: () => window.ABCJS ? ok() : no(), onerror: no}); document.head.append(s); setTimeout(no, 20000); });
+    return loading ||= new Promise((ok, no) => { const s = el('script', '', {src: ABC, crossOrigin: 'anonymous', integrity: 'sha512-hx3dWycidsM9DGlvzbYPs1FzMBkYp6OFyfSvQNdMNNKeXstRI1/geDx+jbzIU58qf7nmHyqByMSlcND92gQwBg==', onload: () => window.ABCJS ? ok() : no(), onerror: no}); document.head.append(s); setTimeout(no, 20000); });
   }
   function staff() {
     const box = $('nStaff'), w = box.clientWidth - 16; if (w < 100 || !part) return;

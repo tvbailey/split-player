@@ -908,7 +908,7 @@ try{
  (window.INAPP?Promise.resolve(window.INAPP):window.claude?.use?.('downloads'))?.then(d=>{DL=d;$('keepMix').hidden=!d}).catch(()=>{});
  WORDS=((await getJSON('words.json'))||{}).words||[];FINDS=Lyrics.finds(await getJSON('found.json'));
  LYRKEPT=saver({claude:window.claude,field:'lyrics',read:Lyrics.read,write:v=>v,local:{get:()=>{try{return JSON.parse(localStorage.getItem(KEY+'-lyrics'))}catch(e){return null}},set:v=>{try{localStorage.setItem(KEY+'-lyrics',JSON.stringify(v))}catch(e){}}},
-  show:v=>{LYR=v;pinned=[];if(!pasting)wordsShow()},say:t=>{$('wSay').textContent=t;if(LYRKEPT)wordsTools()}});
+  show:v=>{LYR=v;pinned=[];if(!pasting)wordsShow();return !pasting},say:t=>{$('wSay').textContent=t;if(LYRKEPT)wordsTools()}});
  wordsShow();
  const lost=l=>(l||[]).filter(f=>f.from.every(k=>k!=='click'&&TR.some(t=>t.id===k)));
  FIXKEPT=saver({claude:window.claude,field:'fixes',read:Fixes.read,write:v=>v,local:{get:()=>{try{return JSON.parse(localStorage.getItem(KEY+'-fixes'))}catch(e){return null}},set:v=>{try{localStorage.setItem(KEY+'-fixes',JSON.stringify(v))}catch(e){}}},

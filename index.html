@@ -17,16 +17,20 @@
 <div class="wrap">
 <header><h1>Split Player</h1><div id="skin" role="group" aria-label="Dark or light"><button id="dark">Dark</button><button id="light">Light</button></div></header>
 <main>
-<ul id="songs"></ul>
-<p id="empty" hidden>No songs on this device yet. Your songs are in your Google Drive.</p>
-<ul id="found"></ul>
+<div class="do"><button id="get" disabled>Sync with Drive</button><button id="put" hidden>Install the app</button></div>
+<p id="wait" hidden></p>
 <p id="say" role="status"></p>
-<div class="do"><button id="get" disabled>Get songs from Drive</button><button id="put" hidden>Install the app</button></div>
+<p id="empty" hidden>No songs on this device yet. Your songs are in your Google Drive.</p>
+<button id="all" hidden></button>
+<ul id="found"></ul>
+<ul id="songs"></ul>
+<button id="drop" hidden>Remove songs</button>
 </main>
 </div>
 <script src="config.js"></script>
 <script src="store.js"></script>
 <script src="drive.js"></script>
+<script src="sync.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

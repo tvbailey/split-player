@@ -2,9 +2,9 @@
 // database, which every device reads. field names it, in what the page says too; read turns what was stored into a value
 // (undefined when it cannot), write turns a value into what is stored; null is "nothing kept".
 // The newest change wins, and one that cannot be read is never written over. Nothing can be changed until the database has answered, or an older copy on this
-// device could replace newer work done on another.
+// device could replace newer work done on another. show gives false when it could not draw just then.
 'use strict';
-function saver({claude, field, read, write, local, show, say, wait = 10000, again = 1500}) {
+function saver({claude, field, read, write, local, show, say, wait = 10000, again = 1500, aside = globalThis.INAPP?.aside}) {
   const value = d => d[field] === null ? null : read(d[field]) ?? undefined;
   const whole = d => d && Number.isFinite(d.at) && (d[field] === null || value(d) !== undefined) ? {at: d.at, [field]: d[field]} : null;
   const pause = ms => new Promise(r => setTimeout(r, ms));
@@ -41,7 +41,10 @@ function saver({claude, field, read, write, local, show, say, wait = 10000, agai
   const stop = why => { ready = false; clearTimeout(timer); say(why); };
   const cannot = 'Changes cannot be saved right now. Close this page and open it again.';
   let timer = 0;
-  if (!claude) ready = true;
+  // with no database, another window of the app may change the copy on this device
+  let unseen = null;                                          // taken up, but not drawn: he does not know of it yet
+  const newer = () => { const e = claude ? null : whole(local.get()); return e && (!mine || e.at > mine.at) ? e : null; };
+  if (!claude) { ready = true; if (typeof addEventListener === 'function') addEventListener('storage', () => { const e = newer(); if (e) { mine = e; unseen = tell() === false ? e : null; } }); }
   else {
     note = true; say('Reading your saved ' + field + '…');
     timer = setTimeout(() => { say('This page cannot reach your saved ' + field + ' yet, so changes are off.'); }, wait);
@@ -55,6 +58,7 @@ function saver({claude, field, read, write, local, show, say, wait = 10000, agai
     ready: () => ready,
     save(v) {
       if (!ready) return false;
+      const other = newer() || unseen; unseen = null; if (other) { seen = Math.max(seen, other.at); if (aside) aside(field, other); }
       mine = {at: Math.max(Date.now(), seen + 1, mine ? mine.at + 1 : 0), [field]: v === null ? null : write(v)};
       local.set(mine);
       if (ref) { say('Saving…'); send(); } else say('Kept on this device.');

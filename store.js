@@ -46,14 +46,29 @@ const Store = (() => {
     return (e && Object.hasOwn(e.files, file) && await shelf.match(at(base, slug) + e.files[file])) || null;
   }
   const has = async ({caches, base, slug}) => !!await entry(await caches.open(SONGS), base, slug);
+  async function drop({caches, base, slug}) { const shelf = await caches.open(SONGS), room = at(base, slug); await shelf.delete(room + 'entry'); for (const k of await shelf.keys()) if (k.url.startsWith(room)) await shelf.delete(k.url); }
+  // where a song's page keeps a kind of change, and the time of the last one that both this device and Drive had (sync.js)
+  const key = (slug, f) => `harmony-mixer-${slug}-${f}`, json = t => { try { return JSON.parse(t); } catch (e) { return null; } }, both = slug => `split-player-synced-${slug}`, pack = slug => `split-player-came-${slug}`, off = slug => `split-player-kept-${slug}`;
+  const agreed = (storage, slug) => json(storage.getItem(both(slug))) || {};
+  function met(storage, slug, f, at) { const a = agreed(storage, slug); if (!(a[f] >= at)) storage.setItem(both(slug), JSON.stringify({...a, [f]: at})); }
+  // the time of the edits that came with the song: on this device, but not something he did here
+  const came = (storage, slug) => json(storage.getItem(pack(slug))) || {};
+  // an edit about to be replaced here that Drive never had waits in this list, and the next sync puts it in Drive (also written by inapp.js)
+  const asides = (storage, slug) => json(storage.getItem(off(slug))) || [];
+  function aside(storage, slug, f, e) { storage.setItem(off(slug), JSON.stringify([...asides(storage, slug), {field: f, at: e.at, value: e[f]}])); }
+  function cleared(storage, slug, sent) { const gone = sent.map(k => JSON.stringify(k)), left = asides(storage, slug).filter(k => !gone.includes(JSON.stringify(k))); if (left.length) storage.setItem(off(slug), JSON.stringify(left)); else storage.removeItem(off(slug)); }
   // the edits that came with a song, put where its page looks for them (saver, in the player's keep.js). The newest wins.
   function seed(edits, storage, slug) {
     for (const f of FIELDS) {
       const theirs = edits && edits[f]; if (!theirs || !Number.isFinite(theirs.at) || theirs[f] === undefined) continue;
-      const key = `harmony-mixer-${slug}-${f}`; let mine = null; try { mine = JSON.parse(storage.getItem(key)); } catch (e) {}
-      if (!mine || !(mine.at >= theirs.at)) storage.setItem(key, JSON.stringify(theirs));
+      const mine = json(storage.getItem(key(slug, f))), was = came(storage, slug)[f];
+      if (!mine || !(mine.at >= theirs.at)) {
+        if (mine && mine.at > (agreed(storage, slug)[f] || 0) && mine.at !== was && JSON.stringify(mine[f]) !== JSON.stringify(theirs[f])) aside(storage, slug, f, mine);
+        storage.setItem(key(slug, f), JSON.stringify(theirs));
+      }
+      if (was !== theirs.at) storage.setItem(pack(slug), JSON.stringify({...came(storage, slug), [f]: theirs.at}));
     }
   }
-  return {SONGS, take, held, serve, has, seed};
+  return {SONGS, FIELDS, take, held, serve, has, drop, seed, key, json, agreed, met, came, aside, asides, cleared};
 })();
 if (typeof module !== 'undefined') module.exports = Store;

@@ -29,8 +29,12 @@ a.card:active{filter:brightness(.88)}
 h2{font:400 23px/1.15 var(--face);margin:0;overflow-wrap:anywhere}
 .card p{margin:3px 0 10px;color:var(--dim);font-size:14px;font-variant-numeric:tabular-nums}
 .card svg{display:block;width:100%;margin-top:auto;background:var(--well);border-radius:8px}
+.card svg+button{margin-top:12px}
 .card button{margin-top:auto;background:var(--ink);color:var(--page);font-weight:600}
 #empty{margin:18px 0;font-size:18px}
+#wait{margin:14px 0;color:var(--soft)}
+#all{display:block;width:100%;max-width:400px;margin:14px 0;background:var(--ink);color:var(--page);font-weight:600}#all[hidden]{display:none}
 #say{margin:14px 0;color:var(--soft)}#say:empty{display:none}
 #say.bad{color:var(--ink)}
-.do{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.do{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 14px}
+#drop{margin-top:4px}
