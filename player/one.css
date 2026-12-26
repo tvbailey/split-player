@@ -31,6 +31,7 @@ html.one{
   & button.on,& button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
   & h2{font:400 21px/1.1 var(--face);margin:0}
 
+  & #oKeys{display:none}
   & #one{height:100%;max-width:1240px;margin:auto;padding:4px 14px 0;display:grid;grid-template:auto auto auto minmax(0,1fr) auto auto/minmax(0,1fr)}
   & #oTop{grid-row:1} & #oStrip{grid-row:2} & #oNow{grid-row:3} & #oStage{grid-row:4} & #oViews{grid-row:5} & #oGo{grid-row:6}
   & :where(#one>*){grid-column:1} & #oShade,& .sheet{grid-row:4/6;z-index:4}
@@ -154,6 +155,29 @@ html.one{
     & #oStage{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px} & .tracks{grid-auto-rows:clamp(44px,calc((100cqh - 50px)/var(--rows,9) - 4px),78px)}
     & #v-to-mix{display:none} & #oViews{grid-template-columns:repeat(3,1fr)} & #oViews,& .sheet,& #oShade{width:calc(50% - 11px);margin:0 0 0 auto} & #oShade{border-radius:22px 22px 0 0}
     & #oGo{width:100%;max-width:560px;margin:auto}
+  }
+  /* a laptop: the mix, the parts or the notes, and the words, side by side; the song's sections and Play along the foot. The middle takes the width there is to spare */
+  @media(min-width:1200px) and (min-height:580px) and (hover:hover) and (pointer:fine){
+    --left:clamp(330px,26vw,400px);--right:clamp(330px,27vw,440px);--look:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M15.5 15.5 21 21M7.5 10.5h6M10.5 7.5v6'/%3E%3C/svg%3E");
+    & #one{position:relative;max-width:none;padding:6px 22px 0;column-gap:22px;grid-template:auto minmax(0,1fr) auto auto/var(--left) minmax(0,1fr) var(--right)}
+    & *{scrollbar-width:thin;scrollbar-color:rgba(var(--rule),.3) #0000}
+    & #oTop{grid-area:1/1;position:static} & #oTop h1{font-size:26px} & #oMenu{position:absolute;right:16px;top:19px;margin:0}
+    & #oNow{grid-area:1/2/2/4;padding:8px 48px 8px 0;align-items:center;min-height:70px} & #chNow{font-size:58px;min-width:110px} & #oNext{height:48px}
+    & #oStage{grid-area:2/1/3/4;grid-template-columns:var(--left) minmax(0,1fr) var(--right)}
+    & #o-mix{grid-area:1/1} & :is(#o-tracks,#o-notes){grid-area:1/2} & #o-notes{margin-top:52px} & #o-lyrics{grid-area:1/3;padding-left:16px;border-left:1px solid rgba(var(--rule),.16)}
+    & #oViews{grid-area:2/2;align-self:start;width:260px;margin:0;padding:0;grid-template-columns:1fr 1fr;z-index:3} & :is(#v-to-mix,#v-to-lyrics){display:none}
+    & #oStrip{grid-area:3/1/4/4;height:46px;margin-top:10px}
+    & #oGo{grid-area:4/1/5/4;width:560px;margin:0 auto;padding:4px 0 8px} & #play{width:60px;height:60px}
+    & #oWhere{position:absolute;left:22px;bottom:27px;max-width:calc(50% - 310px);font-size:15px}
+    & #oKeys{grid-area:4/3;display:block;align-self:center;justify-self:end;margin:0;color:var(--dim);font-size:13px;white-space:nowrap} & #oKeys span{margin-left:12px} & #oKeys b{display:inline-block;margin-right:4px;padding:3px 8px;border-radius:6px;font-weight:600;color:var(--ink);background:var(--glass2)}
+    /* a part's sound is in line with its fader: the same rows in both, the click's left empty beside it, where the way back to the whole song goes */
+    & :is(#o-mix,#o-tracks){--row:clamp(32px,calc((100cqh - 56px)/var(--rows,9) - 4px),78px)} & #oTools{height:44px} & .tracks{margin-top:4px;gap:4px;grid-auto-rows:var(--row)} & :is(.trk,.trow) button{min-height:0}
+    & #pick{position:absolute;z-index:3;inset:46px 0 auto;margin:0;padding:12px;border-radius:14px;background:var(--panel);box-shadow:0 6px 24px #0008}
+    & #o-tracks{margin-top:44px} & #tAll{--names:44px;padding-top:4px;grid-template-rows:repeat(var(--rows,9),var(--row))} & #tOver{inset:4px 0 calc(var(--row) + 4px) calc(var(--names) + 6px)}
+    & .trow button{display:grid;place-items:center;align-content:center;padding:0;border-left-width:4px;font-size:0} & .trow button::before{content:"";width:20px;height:20px;background:var(--dim);-webkit-mask:var(--look) center/contain no-repeat;mask:var(--look) center/contain no-repeat} & .trow button:hover::before{background:var(--ink)}
+    & .trow button:focus-visible{outline-offset:-3px}
+    & #tBar{height:var(--row);margin-top:calc(var(--row)*-1)} & #tBar button{min-height:0;height:100%} & #tOne{padding-top:4px}
+    & .sheet,& #oShade{grid-area:2/3;width:auto;margin:0} & .sheet{align-self:start;border-radius:22px;box-shadow:0 6px 30px #0008} & #oShade{margin:0 -22px 0 -11px;border-radius:22px 0 0 22px}
   }
   /* a phone held sideways: the song and Play on the left, the middle on the right */
   @media(max-height:519px) and (orientation:landscape){

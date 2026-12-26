@@ -157,7 +157,18 @@ const One = (() => {
     }
     return out;
   }
-  return {ground, bars, at, cell, chart, wordTimes, sheet, voices, drawn, range, coming, kind, label, grab, slid, shape, loudest, keyName, LEAST, BLOCK, fit, when, hand, lens, pinch, keep, ticks, fine, columns};
+
+  // which panes show, and which one the buttons picked: size 1 a phone, 2 a tablet, 3 a laptop, where the words stay in view and the middle has the parts or the notes
+  const places = (view, beside, middle, size) => size === 3 ? {panes: ['mix', middle, 'lyrics'], main: middle} : size === 2 ? (k => ({panes: ['mix', k], main: k}))(view === 'mix' ? beside : view) : {panes: [view], main: view};
+  // what a key does: the id of the button it stands for, 'none' to swallow it, null to leave it alone. After a click on a button the space bar still plays;
+  // one reached with the Tab key it presses, as anywhere
+  function key({key, tag, type, tabbed, repeat, ctrlKey, altKey, metaKey, defaultPrevented}) {
+    const does = {' ': 'play', ArrowLeft: 'back', ArrowRight: 'fwd', l: 'oLoop', L: 'oLoop'}[key], arrow = does === 'back' || does === 'fwd', range = tag === 'INPUT' && type === 'range';
+    if (!does || defaultPrevented || ctrlKey || altKey || metaKey || /^(TEXTAREA|SELECT)$/.test(tag) || (tag === 'INPUT' && (!range || arrow)) || (key === ' ' && tag === 'BUTTON' && tabbed)) return null;
+    return repeat && !arrow ? 'none' : does;
+  }
+
+  return {places, key, ground, bars, at, cell, chart, wordTimes, sheet, voices, drawn, range, coming, kind, label, grab, slid, shape, loudest, keyName, LEAST, BLOCK, fit, when, hand, lens, pinch, keep, ticks, fine, columns};
 })();
 
 if (typeof module !== 'undefined') module.exports = One;
@@ -165,10 +176,11 @@ else (() => {
   const root = document.documentElement, $ = id => document.getElementById(id), L = window.LOOK = {wait: 5000, small: 13, lanes() {}};
   const el = (tag, id, props = {}, ...kids) => { const e = document.createElement(tag); if (id) e.id = id; for (const k in props) k in e ? e[k] = props[k] : e.setAttribute(k, props[k]); e.append(...kids); return e; };
   const clock = s => { s = Math.max(0, s); return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'); };
-  const WIDE = matchMedia('(min-width:760px) and (min-height:520px)'), still = matchMedia('(prefers-reduced-motion:reduce)');
+  // a laptop's three areas want a mouse too: a tablet held sideways can be as wide, and keeps its two. The same words are in one.css
+  const WIDE = matchMedia('(min-width:760px) and (min-height:520px)'), THREE = matchMedia('(min-width:1200px) and (min-height:580px) and (hover:hover) and (pointer:fine)'), still = matchMedia('(prefers-reduced-motion:reduce)');
   const VOICES = ['melody', 'harmony', 'female', 'male', 'high', 'middle', 'low'], VIEWS = ['mix', 'tracks', 'lyrics', 'notes'], cap = s => s[0].toUpperCase() + s.slice(1);
   root.classList.add('one'); try { root.classList.toggle('light', localStorage.getItem('split-player-light') === '1'); } catch (e) {}
-  let S = null, live = false, dur = 0, parts = [], bars = [], view = 'mix', beside = 'lyrics';
+  let S = null, live = false, dur = 0, parts = [], bars = [], view = 'mix', beside = 'lyrics', middle = 'tracks';
   const store = v => { try { const k = 'split-player-view-' + S.song.slug; if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
 
   // ---- the colors: dark or light, kept on this device; and the song's own, kept with the song
@@ -223,7 +235,8 @@ else (() => {
         el('div', 'oColor', {role: 'group', 'aria-label': 'This song\'s color'}, el('span', '', {textContent: 'This song\'s color'}), ...GROUNDS.map(([name, c], i) => { const b = el('button', '', {title: name, 'aria-label': name, onclick: () => { if (hues?.save(i)) { hue = i; painted(); } }}); b.style.setProperty('--sw', c); return b; })), el('p', 'oKept', {role: 'status'}), $('keepMix'), $('sSay'), $('note')),
       sheet('chord', 'Change a chord', $('editor')), sheet('parts', 'Edit sections', $('pEdit')), sheet('clean', 'Clean up the separation', clean),
       el('nav', 'oViews', {'aria-label': 'What the middle shows'}, ...VIEWS.map(k => el('button', 'v-to-' + k, {textContent: cap(k), onclick: () => show(k)}))),
-      el('div', 'oGo', {role: 'group', 'aria-label': 'Play'}, $('top'), $('back'), $('play'), $('fwd'), el('button', 'oLoop', {textContent: 'Loop', 'aria-pressed': 'false', onclick: loop}))));
+      el('div', 'oGo', {role: 'group', 'aria-label': 'Play'}, $('top'), $('back'), $('play'), $('fwd'), el('button', 'oLoop', {textContent: 'Loop', 'aria-pressed': 'false', onclick: loop})),
+      el('p', 'oKeys', {'aria-hidden': 'true'}, ...[['Space', 'play'], ['\u2190 \u2192', '5 s'], ['L', 'loop']].map(([k, t]) => el('span', '', {}, el('b', '', {textContent: k}), t)))));
     // nothing to say once it is ready
     const tell = () => $('status').classList.toggle('quiet', /^Ready/.test($('status').textContent)); new MutationObserver(tell).observe($('status'), {childList: true, characterData: true, subtree: true}); tell();
     $('wCancel').after(el('button', 'oNoPaste', {textContent: 'Back to the chords', onclick: () => { wants = false; if (!S.reworked()) $('wCancel').click(); chart(); }}));
@@ -248,14 +261,26 @@ else (() => {
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (shown) shut(true); else if (lens.part && $('tOne').offsetParent) look({back: true}); } });
 
   // ---- the middle
+  const now_ = () => One.places(view, beside, middle, THREE.matches ? 3 : WIDE.matches ? 2 : 1);
   function show(k) {
-    view = k; const side = k === 'mix' ? beside : (beside = k), on = WIDE.matches ? side : k;
-    for (const v of VIEWS) { $('o-' + v).classList.toggle('on', v === on || (WIDE.matches && v === 'mix')); $('v-to-' + v).setAttribute('aria-pressed', v === on); }
+    view = k; if (k !== 'mix') beside = k; if (k === 'tracks' || k === 'notes') middle = k; const {panes, main} = now_();
+    for (const v of VIEWS) { $('o-' + v).classList.toggle('on', panes.includes(v)); $('v-to-' + v).setAttribute('aria-pressed', v === main); }
     if (!live) return;
-    store(k); $(on === 'notes' ? 'seeNotes' : on === 'lyrics' ? 'seeWords' : 'seeTracks').click();
-    if (on === 'notes') notes(); if (on === 'lyrics') follow(true); if (on === 'tracks') { was.lens = null; moved(); }
+    store(k); $(main === 'notes' ? 'seeNotes' : main === 'lyrics' ? 'seeWords' : 'seeTracks').click();
+    if (panes.includes('notes')) notes(); if (panes.includes('lyrics')) follow(true); if (panes.includes('tracks')) { was.lens = null; moved(); even(); }
   }
-  WIDE.addEventListener('change', () => { if (laid) show(view); });
+  for (const q of [WIDE, THREE]) q.addEventListener('change', () => { if (laid) show(view); });
+  L.words = () => laid && now_().panes.includes('lyrics');               // the page keeps the words going whenever they are in view
+  // on a laptop each part's sound is in line with its fader, so when there are too many to fit the two scroll as one
+  function even(from = $('o-mix')) { const to = $(from.id === 'o-mix' ? 'o-tracks' : 'o-mix'); if (THREE.matches && !lens.part && to.scrollTop !== from.scrollTop) to.scrollTop = from.scrollTop; }
+
+  // ---- the keys
+  let tabbed = false; document.addEventListener('pointerdown', () => { tabbed = false; }, true);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Tab') tabbed = true; if (!laid) return;
+    const {key, repeat, ctrlKey, altKey, metaKey, defaultPrevented, target: t} = e, does = One.key({key, repeat, ctrlKey, altKey, metaKey, defaultPrevented, tag: t.tagName, type: t.type, tabbed}); if (!does) return;
+    e.preventDefault(); if (key === ' ' && t.tagName === 'BUTTON') t.blur(); if (does !== 'none' && !$(does).disabled) $(does).click();
+  });
 
   // ---- the strip
   const X = {w: 0, drag: null, loop: null, sent: 0};      // drag, loop: what a finger is moving, before the song hears of it
@@ -286,7 +311,7 @@ else (() => {
       };
       const up = e => {
         for (const [n, f] of [['pointermove', move], ['pointerup', up], ['pointercancel', up]]) bar.removeEventListener(n, f);
-        const to = X.loop, at = X.drag; X.drag = X.loop = null;
+        const to = X.loop, at = X.drag; X.drag = X.loop = null; bar.blur();      // else the next key would draw a frame around it
         if (to) return S.loopTo(...to);
         if (e.type === 'pointercancel') return at === null ? undefined : S.go(at);
         S.go(spot(e));                                     // a tap on a handle goes through it
@@ -357,7 +382,7 @@ else (() => {
     const all = length(); if (!all) return; if (X.drag !== null) p = X.drag;
     const x = Math.round(p / all * X.w * 2) / 2, part = parts.findLastIndex(s => s[0] <= p + 0.02), ring = X.loop || S.loop();
     set('x', x, () => { $('oHead').style.transform = `translateX(${x}px)`; for (const m of marks) m.style.transform = `translateX(${(p / all * 100).toFixed(2)}%)`; });
-    wayBack(); set('look', close() && (WIDE.matches ? beside : view) === 'tracks', on => { $('oLook').hidden = !on; }); near(p, all); sing(p);
+    wayBack(); set('look', close() && now_().panes.includes('tracks'), on => { $('oLook').hidden = !on; }); near(p, all); sing(p);
     set('part', part, () => [...$('oParts').children].forEach((b, i) => b.classList.toggle('on', i === part || !parts.length)));
     set('place', part + '|' + Math.floor(p) + '|' + Math.floor(all), () => {
       const name = part < 0 ? '' : parts[part][2], time = clock(p) + ' of ' + clock(all), [a, b] = $('oWhere').children; a.textContent = name; b.textContent = (name ? ', ' : '') + time;
@@ -531,7 +556,7 @@ else (() => {
   const seen = id => $(id).clientWidth > 0;
   function look(act) {
     if (!dur) return; const last = lens.part; if (act.zoom) act.at = S.pos(); lens = One.lens(lens, act, dur); was.lens = null; if (act.whole) free = 0;
-    $('tAll').hidden = !!lens.part; $('tOne').hidden = !lens.part; wayBack(); rows(); moved();
+    $('tAll').hidden = !!lens.part; $('tOne').hidden = !lens.part; wayBack(); rows(); moved(); even();
     if (act.open) { free = 0; $('tBack').focus({preventScroll: true}); }
     if (act.back) { $('t-' + last)?.firstChild.focus({preventScroll: true}); }
   }
@@ -603,7 +628,8 @@ else (() => {
     if (did) { if (lens.part) { if (seen('tOne')) closeup(); } else lines(); } if (more && !digging) digging = setTimeout(dig, 0);
   }
   function waves() {
-    new ResizeObserver(() => { if (!S) return; lines(); was.lens = null; moved(); }).observe($('o-tracks'));
+    new ResizeObserver(() => { if (!S) return; lines(); was.lens = null; moved(); even(); }).observe($('o-tracks'));
+    for (const k of ['o-mix', 'o-tracks']) $(k).addEventListener('scroll', () => { if ($('o-tracks').clientHeight) even($(k)); }, {passive: true});
     // a tap goes there, a slide moves along a picture that shows a stretch of the song, two fingers zoom it. Over all the parts the browser
     // keeps one finger up or down for itself, and a tap on a name is the name's
     const hands = (box, wide, own) => {
@@ -670,7 +696,7 @@ else (() => {
     step();
   }
   function rows() {
-    const shown_ = S.rows.filter(t => S.shown(t.id)); $('tracks').style.setProperty('--rows', shown_.length);
+    const shown_ = S.rows.filter(t => S.shown(t.id)); $('oStage').style.setProperty('--rows', shown_.length);
     const voices = shown_.filter(t => VOICES.includes(t.id)), box = $('oSingers'), key = voices.map(t => t.id).join();
     if (box.dataset.for !== key) { box.dataset.for = key; box.replaceChildren(...voices.map(t => { const b = el('button', 'solo-' + t.id, {onclick: () => pick(t.id)}); b.style.setProperty('--c', `var(${t.c})`); return b; }), el('button', 'nSolo', {textContent: 'Solo', onclick: () => $('s-' + holder(part)).click()}), el('button', 'nFound', {textContent: 'As found', onclick: asFound})); }
     notes();
@@ -680,7 +706,7 @@ else (() => {
       list.dataset.for = ids; list.style.setProperty('--n', all.length); list.querySelectorAll('.trow').forEach(r => r.remove());
       list.prepend(...all.map(t => { const r = el('div', 't-' + t.id, {className: 'trow'}, el('button', '', {onclick: () => look({open: t.id})}), el('canvas', '', {role: 'img'})); r.dataset.id = t.id; r.style.setProperty('--c', `var(${t.c})`); return r; })); lines();
     }
-    for (const t of all) { const r = $('t-' + t.id), n = name(t.id), [b, c] = r.children; r.classList.toggle('muted', quiet(t.id)); if (b.textContent !== n) { b.textContent = n; b.setAttribute('aria-label', n + ', alone and larger'); c.setAttribute('aria-label', 'Where ' + n + ' sounds'); } }
+    for (const t of all) { const r = $('t-' + t.id), n = name(t.id), [b, c] = r.children; r.classList.toggle('muted', quiet(t.id)); if (b.textContent !== n) { b.textContent = n; b.setAttribute('aria-label', n + ', alone and larger'); b.title = 'A closer look at ' + n; c.setAttribute('aria-label', 'Where ' + n + ' sounds'); } }
     if (!lens.part) return; const t = all.find(t => t.id === lens.part), o = $('tOne'); if (!t) return look({back: true});
     o.style.setProperty('--c', `var(${t.c})`); o.classList.toggle('muted', quiet(t.id)); $('tName').textContent = name(t.id); $('tPic').setAttribute('aria-label', 'Where ' + name(t.id) + ' sounds'); $('tSolo').setAttribute('aria-pressed', $('s-' + t.id).getAttribute('aria-pressed'));
   }

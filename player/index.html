@@ -345,7 +345,7 @@ const VIEWS=[['seeNotes','notes'],['seeTracks','tracks'],['seeWords','lyrics']];
 let VIEW=VIEWS.some(v=>v[1]===saved.view)?saved.view:'notes';
 function show_(open){
  fold('disp','screen',open);$('views').hidden=!open;
- $('roll').hidden=VIEW!=='notes';$('lanes').hidden=VIEW!=='tracks';$('wordsBox').hidden=VIEW!=='lyrics';
+ $('roll').hidden=VIEW!=='notes';$('lanes').hidden=VIEW!=='tracks';$('wordsBox').hidden=VIEW!=='lyrics'&&!LOOK.words?.();
  VIEWS.forEach(([b,v])=>{$(b).classList.toggle('on',VIEW===v);$(b).setAttribute('aria-pressed',VIEW===v)});
 }
 show_(saved.roll!==false);
@@ -633,7 +633,7 @@ function wordsTools(){
  LOOK.changed?.();
 }
 function wordsUI(t,jump){
- if(VIEW!=='lyrics'||$('screen').hidden||$('wShow').hidden)return;
+ if((VIEW!=='lyrics'&&!LOOK.words?.())||$('screen').hidden||$('wShow').hidden)return;
  const i=Lyrics.at(AT,t);if(i===lineOn&&!jump)return;
  const L=$('lines'),el=LEL[i];if(LEL[lineOn])LEL[lineOn].classList.remove('on');lineOn=i;if(el)el.classList.add('on');
  // follow the song, unless a finger has just moved the words
@@ -760,7 +760,7 @@ function relooped(){if(playing)start(pos());save();ui();draw()}
 $('setA').addEventListener('click',()=>{A=+pos().toFixed(2);if(B!==null&&B<=A)B=null;relooped()});
 $('setB').addEventListener('click',()=>{const p=+pos().toFixed(2);if(A===null||p>A)B=p;relooped()});
 $('clr').addEventListener('click',()=>{A=B=null;relooped()});
-document.addEventListener('keydown',e=>{if(e.code==='Space'&&!/INPUT|BUTTON|TEXTAREA/.test(e.target.tagName)){e.preventDefault();if(!$('play').disabled)play()}});
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.defaultPrevented&&!/INPUT|BUTTON|TEXTAREA/.test(e.target.tagName)){e.preventDefault();if(!$('play').disabled)play()}});
 
 // note view
 let NOTES={};
