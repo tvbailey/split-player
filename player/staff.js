@@ -127,28 +127,35 @@ const Staff = (() => {
     return mark + (o <= 4 ? s + ','.repeat(4 - o) : s.toLowerCase() + "'".repeat(o - 5));
   }
   const silent = bar => bar.every(v => v.pitch === null);
-  // one bar as text, and where in it each note stands: [place, which note]; up: 1 under a clef with an 8 below it, where ABC
+  // one bar as text, where in it each note stands: [place, which note], and the same for its rests too: [place, how far into the bar, which note or -1]; up: 1 under a clef with an 8 below it, where ABC
   // writes a note an octave above where it sounds
   function write1(bar, fif, beat, up) {
-    if (silent(bar)) return ['z' + long(sum(bar.map(v => v.len))), []];
-    const used = {}, tup = tuplets(bar), spots = []; let text = '', t = 0;
+    if (silent(bar)) return ['z' + long(sum(bar.map(v => v.len))), [], [[0, 0, -1]]];
+    const used = {}, tup = tuplets(bar), spots = [], all = []; let text = '', t = 0;
     bar.forEach((v, j) => {
       if (t % beat === 0 && text) text += ' ';
       if (tup.has(j)) text += `(3:2:${tup.get(j)}`;
-      if (v.pitch !== null) spots.push([text.length, v.note]);
+      if (v.pitch !== null) spots.push([text.length, v.note]); all.push([text.length, t, v.pitch === null ? -1 : v.note]);
       text += (v.pitch === null ? 'z' : pitch(v.pitch, fif, used, up)) + long(v.trip ? v.len * 1.5 : v.len) + (v.on ? '-' : ''); t += v.len;
     });
-    return [text, spots];
+    return [text, spots, all];
   }
 
+  // when a beat, or a place between two, comes in the song; past either end at the usual pace
+  function moment(x, beats) {
+    const last = beats.length - 1, gap = median(beats.slice(1).map((b, i) => b - beats[i]));
+    return x < 0 ? beats[0] + x * gap : x >= last ? beats[last] + (x - last) * gap : beats[Math.floor(x)] + (x % 1) * (beats[Math.floor(x) + 1] - beats[Math.floor(x)]);
+  }
   // a part in bars. how: from manner(), late for this part; pickup: the beat the bar lines start on; semis: the key change
   function part(notes, beats, {per, pickup, how, key, semis = 0}) {
     const q = quantize(notes, beats, how); if (!q.length) return null;
     const beat = how.feel === 'compound' ? 18 : 12, zero = pickup + Math.floor((q[0][0] / BEAT - pickup) / per) * per, z = zero * BEAT, bar = per * beat;
     const p = paper(q.map(([a, b, m, i]) => [a - z, b - z, m + semis, i]), how.feel), bars = fill(p, bar, Math.ceil(Math.max(...p.map(n => n[1])) / bar), beat);
-    const last = beats.length - 1, gap = median(beats.slice(1).map((b, i) => b - beats[i])), when = x => x < 0 ? beats[0] + x * gap : x >= last ? beats[last] + (x - last) * gap : beats[Math.floor(x)] + (x % 1) * (beats[Math.floor(x) + 1] - beats[Math.floor(x)]);
-    return {bars, fif: fifths(key.tonic + semis, key.minor), key: [mod(key.tonic + semis, 12), !!key.minor], clef: clef(p), beat, meter: how.feel === 'compound' ? per * 3 + '/8' : per + '/4', swing: how.feel === 'swing', at: bars.map((_, k) => when(zero + k * per))};
+    return {bars, fif: fifths(key.tonic + semis, key.minor), key: [mod(key.tonic + semis, 12), !!key.minor], clef: clef(p), beat, meter: how.feel === 'compound' ? per * 3 + '/8' : per + '/4', swing: how.feel === 'swing', first: (zero - pickup) / per, at: bars.map((_, k) => moment(zero + k * per, beats))};
   }
+  // one bar of a part: {text, all: as in write1, quiet}
+  const bar = (w, k) => { const [text, , all] = write1(w.bars[k], w.fif, w.beat, w.clef === 'treble-8' ? 1 : 0); return {text, all, quiet: silent(w.bars[k])}; };
+  const named = w => { const [s, al] = spell(w.key[0] + 60, w.fif); return s + {0: '', 1: '#', [-1]: 'b'}[al] + (w.key[1] ? 'm' : ''); };
   // bars gathered for the page: silent ones in a run are one long rest; {bars: [first, how many], text, spots, wide: about how much room it needs}
   function items(w) {
     const out = [];
@@ -169,8 +176,8 @@ const Staff = (() => {
   }
   // the text to draw, and where each note stands in it: [place, which note]. name(k): what to write over a line that starts with bar k
   function abc(w, rows, name) {
-    const [s, al] = spell(w.key[0] + 60, w.fif), spots = [];
-    let text = `X:1\nM:${w.meter}\nL:1/8\n${w.swing ? 'Q:"Swing"\n' : ''}K:${s}${{0: '', 1: '#', [-1]: 'b'}[al]}${w.key[1] ? 'm' : ''} clef=${w.clef}\n`;
+    const spots = [];
+    let text = `X:1\nM:${w.meter}\nL:1/8\n${w.swing ? 'Q:"Swing"\n' : ''}K:${named(w)} clef=${w.clef}\n`;
     rows.forEach((row, r) => {
       const over = name(row[0].bars[0]).replace(/["\n]/g, ''); if (over) text += `"^${over}"`;
       row.forEach((x, i) => { if (i) text += ' | '; for (const [at, n] of x.spots) spots.push([text.length + at, n]); text += x.text; });
@@ -178,6 +185,6 @@ const Staff = (() => {
     });
     return {text, spots};
   }
-  return {toBeats, manner, quantize, spell, fifths, part, items, lines, abc};
+  return {toBeats, moment, manner, quantize, spell, fifths, part, bar, named, items, lines, abc};
 })();
 if (typeof module !== 'undefined') module.exports = Staff;

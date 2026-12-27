@@ -221,7 +221,7 @@ else (() => {
           el('div', 'tZoom', {}, el('button', 'tOut', {textContent: '\u2212', 'aria-label': 'Show more of the song', onclick: () => look({zoom: 0.5})}), el('span', 'tSpan'), el('button', 'tIn', {textContent: '+', 'aria-label': 'Look closer', onclick: () => look({zoom: 2})})))),
         pane('lyrics', el('div', 'oChart'), el('div', 'oWords', {}, el('button', 'oFind', {textContent: 'Find lyrics', hidden: true, onclick: () => { wants = true; chart(); if (!S.reworked()) $('wFind').click(); }}), el('button', 'oPaste', {textContent: 'Paste the lyrics in', onclick: () => { wants = true; chart(); $('wText').focus(); }})), $('wordsBox')), pane('notes',
           el('div', 'nTop', {}, el('div', 'nHow', {role: 'group', 'aria-label': 'Show the notes as'}, ...[['lines', 'Pitch lines'], ['staff', 'Sheet music']].map(([k, t]) => el('button', 'n-to-' + k, {textContent: t, onclick: () => { how = k; keepHow(); picked = spot = null; gone = ''; notes(); }}))),
-            el('button', 'nUndo', {textContent: 'Undo', onclick: undo}), el('button', 'nFix', {textContent: 'Fix notes', 'aria-pressed': 'false', onclick: () => { fixingNotes = !fixingNotes; picked = spot = null; gone = ''; notes(); draw_(); }})),
+            el('button', 'nUndo', {textContent: 'Undo', onclick: undo}), el('button', 'nPrint', {textContent: 'Print', 'aria-haspopup': 'dialog', onclick: () => paper_(true)}), el('button', 'nFix', {textContent: 'Fix notes', 'aria-pressed': 'false', onclick: () => { fixingNotes = !fixingNotes; picked = spot = null; gone = ''; notes(); draw_(); }})),
           el('div', 'nPic', {}, $('roll'), el('div', 'nStaff', {hidden: true}, el('div', 'nPaper'))),
           el('p', 'nSay', {role: 'status'}),
           el('div', 'oSingers', {role: 'group'}),
@@ -237,6 +237,10 @@ else (() => {
       el('nav', 'oViews', {'aria-label': 'What the middle shows'}, ...VIEWS.map(k => el('button', 'v-to-' + k, {textContent: cap(k), onclick: () => show(k)}))),
       el('div', 'oGo', {role: 'group', 'aria-label': 'Play'}, $('top'), $('back'), $('play'), $('fwd'), el('button', 'oLoop', {textContent: 'Loop', 'aria-pressed': 'false', onclick: loop})),
       el('p', 'oKeys', {'aria-hidden': 'true'}, ...[['Space', 'play'], ['\u2190 \u2192', '5 s'], ['L', 'loop']].map(([k, t]) => el('span', '', {}, el('b', '', {textContent: k}), t)))));
+    document.body.append(el('div', 'oPaper', {hidden: true, role: 'dialog', 'aria-label': 'The page to print'},
+      el('div', 'pBar', {}, el('button', 'pShut', {textContent: 'Close', onclick: () => paper_(false)}), el('div', 'pHow', {role: 'group', 'aria-label': 'What to print'}, ...[['together', 'All parts'], ['each', 'Each singer']].map(([k, t]) => el('button', 'p-' + k, {textContent: t, onclick: () => { print_.how = k; sheets(); }}))),
+        ...[['words', 'Words'], ['chords', 'Chords']].map(([k, t]) => el('button', 'p-' + k, {className: 'tick', textContent: t, onclick: () => { print_[k] = !print_[k]; sheets(); }})), el('button', 'pGo', {textContent: 'Print', onclick: () => window.print()})),
+      el('p', 'pSay', {role: 'status'}), el('div', 'pView', {}, el('div', 'pPages'))));
     // nothing to say once it is ready
     const tell = () => $('status').classList.toggle('quiet', /^Ready/.test($('status').textContent)); new MutationObserver(tell).observe($('status'), {childList: true, characterData: true, subtree: true}); tell();
     $('wCancel').after(el('button', 'oNoPaste', {textContent: 'Back to the chords', onclick: () => { wants = false; if (!S.reworked()) $('wCancel').click(); chart(); }}));
@@ -259,7 +263,7 @@ else (() => {
     if (k === 'chord' && !$('editor').hidden) $('edit').click(); if (k === 'parts' && !$('pEdit').hidden) $('pOpen').click();
     $('oShade').hidden = $('s-' + k).hidden = true; if (back && from) from.focus({preventScroll: true});
   }
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (shown) shut(true); else if (lens.part && $('tOne').offsetParent) look({back: true}); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (laid && !$('oPaper').hidden) paper_(false); else if (shown) shut(true); else if (lens.part && $('tOne').offsetParent) look({back: true}); } });
 
   // ---- the middle
   const now_ = () => One.places(view, beside, middle, THREE.matches ? 3 : WIDE.matches ? 2 : 1);
@@ -278,7 +282,7 @@ else (() => {
   // ---- the keys
   let tabbed = false; document.addEventListener('pointerdown', () => { tabbed = false; }, true);
   document.addEventListener('keydown', e => {
-    if (e.key === 'Tab') tabbed = true; if (!laid) return;
+    if (e.key === 'Tab') tabbed = true; if (!laid || !$('oPaper').hidden) return;
     const {key, repeat, ctrlKey, altKey, metaKey, defaultPrevented, target: t} = e, does = One.key({key, repeat, ctrlKey, altKey, metaKey, defaultPrevented, tag: t.tagName, type: t.type, tabbed}); if (!does) return;
     e.preventDefault(); if (key === ' ' && t.tagName === 'BUTTON') t.blur(); if (does !== 'none' && !$(does).disabled) $(does).click();
   });
@@ -475,7 +479,7 @@ else (() => {
     if (!all.includes(part)) part = all[0] ?? null;
     if (picked && !lineup().includes(picked)) picked = null;
     const plain = how === 'lines' && !fixingNotes, ok = !!keeper?.ready(), T = (id, k, v) => { if ($(id)[k] !== v) $(id)[k] = v; };
-    T('nHow', 'hidden', !all.length); T('nFix', 'hidden', !all.length); for (const k of ['lines', 'staff']) $('n-to-' + k).setAttribute('aria-pressed', k === how);
+    T('nHow', 'hidden', !all.length); T('nFix', 'hidden', !all.length); T('nPrint', 'hidden', !all.length || how !== 'staff' || fixingNotes); for (const k of ['lines', 'staff']) $('n-to-' + k).setAttribute('aria-pressed', k === how);
     T('nFix', 'textContent', fixingNotes ? 'Done' : 'Fix notes'); $('nFix').setAttribute('aria-pressed', fixingNotes); T('nUndo', 'hidden', !fixingNotes); T('nUndo', 'disabled', !past.length || !ok);
     T('roll', 'hidden', how !== 'lines'); T('nStaff', 'hidden', how !== 'staff');
     $('oSingers').classList.toggle('one', !plain); $('oSingers').setAttribute('aria-label', plain ? 'Solo a voice' : 'Which part');
@@ -539,6 +543,36 @@ else (() => {
     });
     new ResizeObserver(() => { if (S && how === 'staff') notes(); }).observe(box);
   }
+
+  // ---- the page to print, on the screen first: his notes as fixed and in his key, with the words and chords he sees
+  const print_ = {how: 'together', words: true, chords: true}; let named_ = '';
+  // the saved lyrics, word by word, each with when it is sung
+  function wordsSung() {
+    const l = S.lines(); return l.flatMap((x, i) => {
+      if (x.kind !== 'sung' || x.t === null) return []; const w = x.text.split(/[\s\u2013\u2014]+/).map(text => ({text, code: Lyrics.mark(text)})).filter(x => x.code !== null);
+      const at = One.wordTimes(w.map(x => x.code), S.sung(), x.t, l.find((y, j) => j > i && y.t !== null)?.t ?? length()); return w.map((x, k) => ({text: x.text, t: at[k]}));
+    });
+  }
+  function sheets() {
+    const all = singers().filter(k => S.notes()[k]?.length), beats = S.beats(), words = wordsSung(), say = t => { $('pSay').textContent = t; }, found = VOICES.filter(k => S.found()[k]?.length);
+    for (const k of ['together', 'each']) $('p-' + k).setAttribute('aria-pressed', print_.how === k); for (const k of ['words', 'chords']) $('p-' + k).setAttribute('aria-pressed', print_[k] && !(k === 'words' && !words.length)); $('p-words').disabled = !words.length;
+    $('pHow').hidden = all.length < 2; $('pGo').disabled = true; $('pPages').replaceChildren(); say('Drawing the page\u2026');
+    library().then(() => new Promise(r => setTimeout(r, 30))).then(() => {
+      if ($('oPaper').hidden) return; if (beats.length > 2) sung ||= Staff.manner(found.map(k => S.found()[k]), beats);
+      const key = S.song.key && Number.isInteger(S.song.key.tonic) ? S.song.key : {tonic: S.home(), minor: false}, keyed = One.keyName(S.chords(), S.home(), S.semis(), S.song.key), moved = S.semis();
+      const pages = !sung ? [] : Printing.pages({how: print_.how, sung, beats, key, semis: moved, per: S.perBar(), pickup: S.song.pickup || 0, sections: parts, number: t => One.at(bars, t) + 1, words: print_.words ? words : [],
+        chords: print_.chords ? S.chords().map(c => [c[0], S.named(c[1])]) : null, parts: all.map(k => ({id: k, name: named(k), notes: S.notes()[k], late: sung.late[found.indexOf(k)] ?? 0}))});
+      const about = [...(keyed ? ['Key of ' + keyed] : []), ...(moved ? [`${Math.abs(moved)} half step${Math.abs(moved) === 1 ? '' : 's'} ${moved > 0 ? 'up' : 'down'} from the recording`] : []), ...(print_.chords && S.capo() ? ['Chord shapes for capo ' + S.capo()] : [])];
+      fitPaper(); Printing.draw($('pPages'), pages, {title: S.song.title, about}); $('pGo').disabled = !pages.length;
+      say(pages.length ? (words.length ? '' : 'No lyrics are saved for this song, so the page has no words.') : 'There is nothing to write as sheet music in this song.');
+    }).catch(e => { loading = window.ABCJS ? loading : null; say(window.ABCJS ? 'The page could not be drawn.' : 'The sheet music could not load. Check the connection, then try again.'); if (window.ABCJS) throw e; });
+  }
+  const fitPaper = () => { $('pPages').style.zoom = Math.min(1.25, ($('pView').clientWidth - 16) / (Printing.PAPER + 56)); };
+  function paper_(on) {
+    if (on === !$('oPaper').hidden) return; $('oPaper').hidden = !on; $('one').inert = on;
+    if (on) { named_ = document.title; document.title = S.song.title + ' - vocal parts'; if (S.playing()) $('play').click(); sheets(); $('pShut').focus({preventScroll: true}); } else { document.title = named_; $('pPages').replaceChildren(); $('nPrint').focus({preventScroll: true}); }      // the title is what a saved PDF is called
+  }
+  addEventListener('resize', () => { if (laid && !$('oPaper').hidden) fitPaper(); });
 
   // the chords, the sections, the words, the key or the speed are not what they were
   L.changed = () => {
