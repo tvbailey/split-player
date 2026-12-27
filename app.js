@@ -131,7 +131,7 @@
         if (same) { $('send').textContent = 'Send it anyway'; say(`You already have ${same}, or it is on its way. If this is a different one, tap "Send it anyway". The one you have stays as it is.`, true); lock && lock.release().catch(() => {}); return off(false); }
       }
       say('Sending… Keep the app open.'); await drive.ask({id: Add.number(), title, artist, at: Date.now(), file: picked}, x => say(`Sending… ${Math.round(x * 100)}%. Keep the app open.`));
-      put_away(); say(`Sent. The laptop makes ${title} now, in about 15 minutes. You can close the app.`); requests([...asked, {id: '', title, at: Date.now(), try: 1, state: null}]); await how().catch(() => {});
+      put_away(); say(`Sent. The laptop makes ${title} now. That takes 10 to 25 minutes, more for a long song. You can close the app.`); requests([...asked, {id: '', title, at: Date.now(), try: 1, state: null}]); await how().catch(() => {});
     } catch (x) { if (x.again) ranOut(); else wrong(x); }
     if (lock) lock.release().catch(() => {});
     off(false);

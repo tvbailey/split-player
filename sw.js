@@ -1,8 +1,8 @@
 // Opens the app and its songs with no internet, and plays the part of the server for a stored song: an address under song/<name>/ is
 // answered with the player's files from the app and the song's files from the device. build_app.py fills in the version and the files.
 'use strict';
-importScripts('store.js?v=24462b1a5db6');
-const CODE = 'split-app-24462b1a5db6', FILES = ["add.js", "app.css", "app.js", "config.js", "drive.js", "icon-192.png", "icon-512.png", "icon.svg", "index.html", "manifest.webmanifest", "player/chords.js", "player/export.js", "player/fixes.js", "player/inapp.js", "player/index.html", "player/keep.js", "player/keys.js", "player/lyrics.js", "player/notefix.js", "player/one.css", "player/one.js", "player/sections.js", "player/slow.js", "player/staff.js", "player/wav.js", "store.js", "sync.js"], ALSO = ["https://cdnjs.cloudflare.com/ajax/libs/abcjs/6.4.4/abcjs-basic-min.js"];
+importScripts('store.js?v=a9468e85fd9f');
+const CODE = 'split-app-a9468e85fd9f', FILES = ["add.js", "app.css", "app.js", "config.js", "drive.js", "icon-192.png", "icon-512.png", "icon.svg", "index.html", "manifest.webmanifest", "player/chords.js", "player/export.js", "player/fixes.js", "player/inapp.js", "player/index.html", "player/keep.js", "player/keys.js", "player/lyrics.js", "player/notefix.js", "player/one.css", "player/one.js", "player/sections.js", "player/slow.js", "player/staff.js", "player/wav.js", "store.js", "sync.js"], ALSO = ["https://cdnjs.cloudflare.com/ajax/libs/abcjs/6.4.4/abcjs-basic-min.js"];
 const BASE = self.registration.scope, PARTS = 'split-parts', AWAY = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdnjs.cloudflare.com'];
 const code = async file => (await (await caches.open(CODE)).match(BASE + file)) || fetch(BASE + file);
 async function song(slug, file) {
