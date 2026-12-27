@@ -20,7 +20,7 @@ button:disabled{opacity:.5;cursor:default}
 #skin{margin-left:auto;flex:none;display:flex;background:var(--glass);border-radius:12px}
 #skin button{font-size:15px;background:none;min-height:44px;min-width:56px;padding:0 12px}
 #skin button[aria-pressed=true]{background:var(--ink);color:var(--page);font-weight:600}
-:is(button,a):focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+:is(button,a,input):focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 ul{list-style:none;margin:0 0 10px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:10px}
 ul:empty{display:none}
 .card{display:flex;flex-direction:column;height:100%;padding:12px 14px 14px;border-radius:16px;color:var(--ink);text-decoration:none;background:linear-gradient(var(--top),var(--bg));box-shadow:inset 0 0 0 1px var(--rim)}
@@ -32,7 +32,12 @@ h2{font:400 23px/1.15 var(--face);margin:0;overflow-wrap:anywhere}
 .card svg+button{margin-top:12px}
 .card button{margin-top:auto;background:var(--ink);color:var(--page);font-weight:600}
 #empty{margin:18px 0;font-size:18px}
-#wait{margin:14px 0;color:var(--soft)}
+#wait,#with{margin:14px 0;color:var(--soft)}
+#new{max-width:480px;margin:14px 0;padding:14px;border-radius:16px;background:var(--glass)}#new[hidden]{display:none}#new .do{margin:14px 0 0}
+label{display:block;margin-top:12px;font-size:15px;color:var(--soft)}
+input[type=text]{display:block;width:100%;min-height:48px;margin-top:4px;padding:8px 12px;border:1px solid var(--soft);border-radius:12px;background:var(--well);color:var(--ink);font:500 17px var(--body)}
+#send{background:var(--ink);color:var(--page);font-weight:600}
+#asked .card p{font-size:15px}#asked .do{margin:auto 0 0}#asked .do button{margin:0}#asked .do .plain{background:var(--glass);color:inherit}
 #all{display:block;width:100%;max-width:400px;margin:14px 0;background:var(--ink);color:var(--page);font-weight:600}#all[hidden]{display:none}
 #say{margin:14px 0;color:var(--soft)}#say:empty{display:none}
 #say.bad{color:var(--ink)}

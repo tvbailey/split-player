@@ -25,7 +25,7 @@
     li.append(c); return [li, c];
   }
 
-  let here = [], drive = null, busy = false, works = false, removing = false, offers = [];
+  let here = [], drive = null, busy = false, works = false, removing = false, offers = [], asked = [], picked = null, turn = 0, drawn = '';
   const names = list => { const n = list.map(s => (here.find(h => h.slug === s) || {card: {title: 'a song that is not on this device'}}).card.title); return n.length < 2 ? n.join('') : n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1]; };
   function waits() { const w = Sync.waiting(localStorage); $('wait').hidden = !w.length; $('wait').textContent = w.length ? `Your changes to ${names(w)} are only on this device so far. Tap "Sync with Drive" to keep them in your Drive.` : ''; }
   async function show() {
@@ -49,18 +49,18 @@
 
   // ---- Google: a tap each time, good for an hour. The pass is kept for this window only, since opening a song leaves this page
   const PASS = 'split-player-pass', pass = {
-    get() { try { const p = JSON.parse(sessionStorage.getItem(PASS)); return p && p.until > Date.now() ? p.pass : null; } catch (e) { return null; } },
+    get(left = 0) { try { const p = JSON.parse(sessionStorage.getItem(PASS)); return p && p.until > Date.now() + left ? p.pass : null; } catch (e) { return null; } },
     set(r) { try { sessionStorage.setItem(PASS, JSON.stringify({pass: r.access_token, until: Date.now() + ((+r.expires_in || 3600) - 120) * 1000})); } catch (e) {} },
     drop() { drive = null; try { sessionStorage.removeItem(PASS); } catch (e) {} },
   };
-  const open = p => { drive = Drive({fetch: (...a) => window.fetch(...a), pass: p}); };
+  const open = p => { drive = Drive({fetch: (...a) => window.fetch(...a), pass: p, put: Add.put}); };
   const google = () => window.google && google_() ? Promise.resolve() : new Promise((yes, no) => { const s = tag('script'); s.src = 'https://accounts.google.com/gsi/client'; s.onload = yes; s.onerror = () => { s.remove(); no(new Error('Google did not load.')); }; document.head.append(s); });
   const google_ = () => window.google.accounts && window.google.accounts.oauth2;
   let client = null, told = null;
   function signIn() {
     client ||= google_().initTokenClient({client_id: CLIENT_ID, scope: 'https://www.googleapis.com/auth/drive.file', prompt: '', callback: r => told.yes(r), error_callback: e => told.no(e)});
     return new Promise((yes, no) => { told = {yes, no}; client.requestAccessToken(); }).then(r => { if (r.error) throw r; pass.set(r); return r.access_token; })
-      .catch(e => { throw new Error(e && e.type === 'popup_closed' || e && e.error === 'access_denied' ? 'You closed the sign-in, so nothing was fetched.' : e && e.type === 'popup_failed_to_open' ? 'The sign-in window was blocked. Allow pop-ups for this page, then try again.' : 'The sign-in did not work. Try again.'); });
+      .catch(e => { throw new Error(e && e.type === 'popup_closed' || e && e.error === 'access_denied' ? 'You closed the sign-in, so nothing was done.' : e && e.type === 'popup_failed_to_open' ? 'The sign-in window was blocked. Allow pop-ups for this page, then try again.' : 'The sign-in did not work. Try again.'); });
   }
   const mb = p => Math.round(p.files.reduce((n, f) => n + f.size, 0) / 1e6);
   const KINDS = {chords: 'chords', sections: 'section names', lyrics: 'lyrics', fixes: 'moves', notes: 'note changes', color: 'color'};
@@ -84,7 +84,58 @@
     $('found').replaceChildren(...offers.map(o => o.li)); all();
     return fresh.length ? '' : songs.length ? 'Every song in your Drive is on this device.' : 'There are no songs in your Drive yet.';
   }
-  const off = on => { busy = on; $('get').disabled = on || !works; $('all').disabled = $('drop').disabled = on; document.querySelectorAll('#found button, #songs button').forEach(x => { x.disabled = on; }); };
+  const off = on => { busy = on; if (on) turn++; $('get').disabled = $('add').disabled = on || !works; $('all').disabled = $('drop').disabled = on; document.querySelectorAll('#found button, #songs button, #asked button, #new button, #new input').forEach(x => { x.disabled = on; }); };
+  // ---- adding a song: a recording goes to Drive as a request, and the laptop makes the song (add.js, drive.js, add_song.py)
+  // what this device last knew of the requests, so it can say so before a sync
+  const SENT = 'split-player-asked', sent = () => { try { return JSON.parse(localStorage.getItem(SENT)) || []; } catch (e) { return []; } };
+  function requests(all) {
+    if (all) { asked = all; try { localStorage.setItem(SENT, JSON.stringify(all.map(r => r.title))); } catch (e) {} }
+    const lines = asked.map(r => Add.line(r, asked, Date.now())), now = JSON.stringify(asked.map((r, i) => [r.id, r.title, r.try, r.folder, lines[i]]));
+    if (now !== drawn) $('asked').replaceChildren(...asked.map((r, i) => {              // left alone when nothing changed, so a tap is never lost
+      const l = lines[i], [li, c] = card({title: r.title, ground: 5}, 'div', l.text), row = tag('div'); row.className = 'do';
+      for (const [on, text, how, kind] of [[l.again, 'Try again', () => drive.askAgain(r, Date.now()), ''], [l.drop, 'Remove', () => drive.unask(r), l.again ? 'plain' : '']])
+        if (on) { const b = tag('button', text); b.className = kind; b.disabled = busy; b.onclick = () => tell(how); row.append(b); }
+      if (row.children.length) c.append(row); return li;
+    }));
+    drawn = now;
+    const n = asked.length || drive ? 0 : sent().length; $('with').hidden = !n; $('with').textContent = n ? `${n === 1 ? sent()[0] + ' is' : n + ' songs are'} with the laptop. Tap "Sync with Drive" to see how far along.` : '';
+  }
+  // the requests as they are now; one that is gone has become a song, so the songs are looked at too
+  async function how() { const before = asked.length, all = await drive.asked(); requests(all); if (all.length < before) return look(); }
+  async function tell(what) { if (busy) return; off(true); try { if (!drive) open(pass.get()); await what(); await how(); say(''); } catch (e) { if (e.again) ranOut(); else wrong(e); } off(false); }
+  // every half minute by itself, behind whatever he is doing: anything he starts meanwhile counts, and this look is dropped
+  setInterval(async () => {
+    if (busy || !drive || !pass.get() || !asked.length || document.hidden || picked) return; const t = turn;
+    try { const all = await drive.asked(); if (t !== turn || picked) return; const fewer = all.length < asked.length; requests(all); if (fewer) { off(true); try { await look(); } finally { off(false); } } } catch (e) {}
+  }, 30000);
+  $('add').onclick = () => { if (!busy) { $('file').value = ''; $('file').click(); } };
+  const put_away = () => { picked = null; $('new').hidden = true; $('send').textContent = 'Send it'; };
+  $('cancel').onclick = () => { put_away(); say(''); };
+  $('title').oninput = () => { $('send').textContent = 'Send it'; };
+  $('file').onchange = async () => {
+    const f = $('file').files[0]; if (!f || busy) return; put_away(); const no = Add.wrong(f); if (no) return say(no, true);
+    say('Reading the file…');
+    try {
+      const bytes = await f.arrayBuffer(), l = Add.labels(bytes, f.name); picked = {name: f.name, type: Add.kind(f.name), bytes};       // at once: a file from Drive or a card may not be there later
+      $('title').value = l.title; $('artist').value = l.artist; $('new').hidden = false; say('Check the title and artist. The words are looked up by them.'); $('new').scrollIntoView({block: 'nearest'});
+    } catch (e) { say('That file could not be read. If it is in Google Drive, download it to this device first.', true); }
+  };
+  $('new').onsubmit = async e => {
+    e.preventDefault(); if (busy || !picked) return; const title = $('title').value.trim(), artist = $('artist').value.trim(), sure = $('send').textContent !== 'Send it'; if (!title) return say('It needs a title.', true);
+    off(true); let lock = null;
+    try {
+      if (!pass.get(15 * 60e3)) { drive = null; if (!(window.google && google_())) await google(); say('Waiting for Google…'); open(await signIn()); } else if (!drive) open(pass.get());
+      try { lock = await navigator.wakeLock.request('screen'); } catch (x) {}
+      if (!sure) {
+        say('Looking in your Drive…'); const same = Add.twin(title, [...here.map(h => h.card), ...(await drive.songs()).map(s => s.pack.card)], await drive.asked());
+        if (same) { $('send').textContent = 'Send it anyway'; say(`You already have ${same}, or it is on its way. If this is a different one, tap "Send it anyway". The one you have stays as it is.`, true); lock && lock.release().catch(() => {}); return off(false); }
+      }
+      say('Sending… Keep the app open.'); await drive.ask({id: Add.number(), title, artist, at: Date.now(), file: picked}, x => say(`Sending… ${Math.round(x * 100)}%. Keep the app open.`));
+      put_away(); say(`Sent. The laptop makes ${title} now, in about 15 minutes. You can close the app.`); requests([...asked, {id: '', title, at: Date.now(), try: 1, state: null}]); await how().catch(() => {});
+    } catch (x) { if (x.again) ranOut(); else wrong(x); }
+    if (lock) lock.release().catch(() => {});
+    off(false);
+  };
   const ranOut = () => { pass.drop(); offers = []; $('found').replaceChildren(); all(); say('The Google sign-in ran out. Tap "Sync with Drive" to go on; what already came is kept.', true); };
   async function fetchSongs(list) {
     if (busy) return; off(true); say('');
@@ -107,14 +158,14 @@
     if (busy) return; off(true);
     try {
       if (!pass.get()) { drive = null; if (!(window.google && google_())) await google(); say('Waiting for Google…'); open(await signIn()); } else if (!drive) open(pass.get());
-      say('Looking in your Drive…'); const more = await gently(); say([...more, await look()].filter(Boolean).join(' '));
+      say('Looking in your Drive…'); const more = await gently(); requests(await drive.asked()); say([...more, await look()].filter(Boolean).join(' '));
     } catch (e) { if (e.again) ranOut(); else wrong(e); }
     off(false);
   };
   // while the sign-in lasts, his changes go by themselves when the list comes up. Trouble is not worth a word here: the line about waiting changes stays
   async function quietly() {
     if (busy || !pass.get()) return; off(true); if (!drive) open(pass.get());
-    try { const more = await changes(); if (more.length) say(more.join(' ')); } catch (e) { if (e.again) pass.drop(); }
+    try { const more = await changes(); if (more.length) say(more.join(' ')); requests(await drive.asked()); } catch (e) { if (e.again) pass.drop(); }
     off(false);
   }
   // back from a song, the browser may show this page as it was left
@@ -130,7 +181,7 @@
     const late = setTimeout(() => say('Still getting ready. Check the internet, then close the app and open it again.', true), 20000);
     await sw.ready; if (!sw.controller) await new Promise(r => sw.addEventListener('controllerchange', r, {once: true}));
     clearTimeout(late); if (/^Still/.test($('say').textContent)) say('');
-    works = true; await show(); $('get').disabled = busy; google().catch(() => {}); quietly();          // ready before the tap, so the sign-in window is not blocked
+    works = true; await show(); requests(); $('get').disabled = $('add').disabled = busy; google().catch(() => {}); quietly();          // ready before the tap, so the sign-in window is not blocked
   }
   begin().catch(e => say('The app could not get ready: ' + e.message, true));
 
