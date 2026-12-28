@@ -1,34 +1,8 @@
-// The sheet to print (design-printed-harmony-2026-12-27.md): which bars of the song it shows, which word goes under which note, and the
-// page itself. staff.js writes each bar; abcjs draws them. One stretch of bars that run on is a block, drawn as one piece of music.
+// The sheet to print (design-printed-harmony-2026-12-27.md): which bars of the song it shows, and the page itself.
+// staff.js writes each bar and placing.js puts the words under the notes; abcjs draws them. One stretch of bars that run on is a block, drawn as one piece of music.
 'use strict';
 const Printing = (() => {
-  const Staff_ = typeof Staff !== 'undefined' ? Staff : require('./staff.js');
-  const REACH = 1.2, SHARE = 0.6, SKIP = 3, TOGETHER = 0.25, FOUR = 4;            // seconds: how far a word may be from its note; what two words on one note cost, and a word left out
-
-  // ---- words. words: [{text, t}] in the order sung; notes: [[start, end, pitch], ...]
-  // which note each word goes under, or -1: in order, the least distance in all
-  function match(words, notes, reach = REACH) {
-    const n = words.length, m = notes.length, W = m + 1, F = new Float64Array((n + 1) * W), G = new Float64Array((n + 1) * W).fill(Infinity), from = new Uint8Array((n + 1) * W);      // F: the best for these words on these notes; G: with the last word on the last note
-    for (let i = 1; i <= n; i++) {
-      F[i * W] = F[(i - 1) * W] + SKIP; from[i * W] = 2;
-      for (let j = 1; j <= m; j++) {
-        const at = i * W + j, off = Math.abs(words[i - 1].t - notes[j - 1][0]), new_ = F[at - W - 1], same = G[at - W] + SHARE;
-        if (off <= reach) { G[at] = off + Math.min(new_, same); from[at] = same < new_ ? 4 : 0; }
-        const left = F[at - 1], skip = F[at - W] + SKIP; F[at] = Math.min(G[at], left, skip);
-        from[at] |= F[at] === G[at] ? 0 : F[at] === left ? 1 : 2;                    // 0: here; 1: an earlier note; 2: the word is left out; 4: this note has another word too
-      }
-    }
-    const out = new Array(n).fill(-1); let i = n, j = m, must = false;
-    while (i > 0) { const f = from[i * W + j], how = must ? 0 : f & 3; if (how === 1) j--; else if (how === 2) i--; else { out[i - 1] = j - 1; must = !!(f & 4); i--; if (!must) j--; } }
-    return out;
-  }
-  const under = (at, words, notes) => { const out = notes.map(() => ''); at.forEach((j, i) => { if (j >= 0) out[j] += (out[j] && ' ') + words[i].text; }); return out; };
-  const place = (words, notes) => under(match(words, notes), words, notes);
-  // a harmony has the lead's word where the two start together, and the words heard where the lead is silent; elsewhere nothing
-  function lend(words, lead, notes) {
-    const at = match(words, lead), moved = words.map((w, i) => ({text: w.text, t: at[i] < 0 ? w.t : lead[at[i]][0]}));
-    return under(match(moved, notes, TOGETHER), moved, notes);
-  }
+  const Staff_ = typeof Staff !== 'undefined' ? Staff : require('./staff.js'), Placing_ = typeof Placing !== 'undefined' ? Placing : require('./placing.js'), FOUR = 4;
 
   // ---- which bars
   // the bars these parts sing in; one silent bar between them stays, and a stretch that is only one short note is left out
@@ -44,18 +18,19 @@ const Printing = (() => {
   const safe = s => s.replace(/[|*_~%\\]/g, '').trim().replace(/-/g, '\u2011').replace(/"/g, '\u201d').replace(/'/g, '\u2019').replace(/\s+/g, '~');      // what would mean something else in a line of words
   const count = (n, what) => `${what} ${n} bar${n === 1 ? '' : 's'}`;
 
-  // the pages: [{name, blocks: [{gap: what to say before it, cue: the words sung just before, abc, rows: [{section, bar, at, bars}]}]}]
-  // o: {how: 'together' or 'each', parts: [{id, name, notes, late}], sung: the manner of singing, words, chords: [[time, name]] or null, beats, per, pickup, key, semis, sections, number: time -> bar number}
+  // the pages: [{name, singers: [{id, name, at: the note each word is under}], says: the words as they are written, blocks: [{gap: what to say before it, cue: the words sung just before, abc,
+  // rows: [{section, bar, at, bars, notes: for each singer the notes drawn in it, a held one more than once}]}]}]
+  // o: {how: 'together' or 'each', parts: [{id, name, notes, late}], sung: the manner of singing, words, moves: his, for placing.js, chords: [[time, name]] or null, beats, per, pickup, key, semis, sections, number: time -> bar number}
   function pages(o) {
     const {beats, per, pickup, words = [], sections = []} = o, given = o.parts.filter(p => p.notes.length); if (!given.length || beats.length < 3) return [];
-    const how = o.sung || Staff_.manner(given.map(p => p.notes), beats), leadNotes = given.find(p => p.id === 'melody')?.notes || [];
+    const how = o.sung || Staff_.manner(given.map(p => p.notes), beats), places = Placing_.spread(words, given, o.moves);
     const written = given.map((p, i) => Staff_.part(p.notes, beats, {per, pickup, how: {...how, late: p.late ?? how.late[i] ?? 0}, key: o.key, semis: o.semis}));
     // all together, a part over a low lead is written under the lead's clef, or the higher voice would look the lower; not one so high that it would leave the lines
     const mid = p => { const s = p.notes.map(n => n[2]).sort((a, b) => a - b); return s[s.length >> 1] + o.semis; }, low = o.how !== 'each' && written.some(w => w?.clef === 'treble-8');
     const parts = given.map((p, i) => {
       const w = written[i] && {...written[i], clef: low && written[i].clef === 'treble' && mid(p) < 72 ? 'treble-8' : written[i].clef}, bars = new Map();
       if (w) w.bars.forEach((_, k) => { const b = Staff_.bar(w, k); if (!b.quiet) bars.set(w.first + k, b); });
-      return {...p, w, bars, words: !words.length ? p.notes.map(() => '') : p.id === 'melody' ? place(words, p.notes) : lend(words, leadNotes, p.notes)};
+      return {...p, w, bars, at: places[p.id], words: Placing_.under(places[p.id], words, p.notes)};
     }).filter(p => p.w);
     if (!parts.length) return [];
     const lead = parts.find(p => p.id === 'melody'), harmonies = parts.filter(p => p !== lead), at = b => Staff_.moment(pickup + b * per, beats), half = (at(1) - at(0)) / 2;
@@ -77,8 +52,8 @@ const Printing = (() => {
         const gap = skipped < 1 ? '' : each ? count(skipped, 'Rest') : count(skipped, other ? clean(lead.name) + ' alone,' : 'No singing,');
         const first = Math.min(...who.flatMap(p => { const b = run.find(b => p.bars.has(b)), i = b === undefined ? -1 : p.bars.get(b).all.find(x => x[2] >= 0)[2]; return i < 0 ? [] : [p.notes[i][0]]; }));
         const cue = gap && each && lead && who[0] !== lead ? words.filter(x => x.t < first - 0.05 && x.t > first - 8).slice(-FOUR).map(x => x.text).join(' ') : ''; prev = run.at(-1);
-        // the words under each bar, a held note's only at its start
-        const lines = show.map((p, v) => new Map(run.map(b => [b, of(p, b).all.filter(x => x[2] >= 0).map(([, , i]) => { const fresh = !notesDone[v].has(i); notesDone[v].add(i); return (fresh && safe(p.words[i])) || '*'; })])));
+        // the words under each bar, a held note's only at its start. ~ is a note without one: abcjs would use a * up on a rest
+        const lines = show.map((p, v) => new Map(run.map(b => [b, of(p, b).all.filter(x => x[2] >= 0).map(([, , i]) => { const fresh = !notesDone[v].has(i); notesDone[v].add(i); return (fresh && safe(p.words[i])) || '~'; })])));
         const wide = b => Math.max(4, ...show.map((p, v) => Math.max(of(p, b).all.length + 0.6 * (of(p, b).text.match(/[\^_=]/g) || []).length, lines[v].get(b).reduce((s, x) => s + 0.4 + x.length * 0.4, 0))));
         const rows = []; let used = 0;
         for (const b of run) { const w = wide(b); if (!rows.length || rows.at(-1).length === FOUR || used + w > room || section(b) !== section(rows.at(-1)[0])) { rows.push([]); used = 0; } rows.at(-1).push(b); used += w; }
@@ -88,13 +63,13 @@ const Printing = (() => {
         if (rows.length > 1 && rows[0].length === 1 && section(rows[0][0]) === section(rows[1][0]) && joins(rows[0], rows[1])) rows.unshift([...rows.shift(), ...rows.shift()]);
         const body = rows.flatMap((row, i) => show.flatMap((p, v) => {
           const end = r === runs.length - 1 && i === rows.length - 1 ? ' |]' : ' |', text = row.map((b, k) => v ? of(p, b).text : chorded(of(p, b), b, !k)).join(' | ').replace(i === rows.length - 1 ? /-\s*$/ : /$^/, ''), under_ = row.map(b => lines[v].get(b).join(' '));
-          return [`[V:${v + 1}] ${text}${end}`, ...(under_.some(l => /[^* ]/.test(l)) ? [`w: ${under_.join(' | ')} |`] : [])];
+          return [`[V:${v + 1}] ${text}${end}`, ...(under_.some(l => /[^~ ]/.test(l)) ? [`w: ${under_.join(' | ')} |`] : [])];
         }));
         const head = ['X:1', `M:${blocks.length ? 'none' : w0.meter}`, 'L:1/8', ...(show.length > 1 ? [`%%score [${show.map((_, i) => i + 1).join(' ')}]`] : []),
           ...show.map((p, i) => `V:${i + 1} clef=${p.w.clef}${show.length > 1 ? ` name="${clean(p.name)}"` : ''}`), `K:${Staff_.named(w0)}`];
-        blocks.push({gap, cue, abc: [...head, ...body].join('\n') + '\n', rows: rows.map(row => { const s = section(row[0]), t = at(row[0]), x = {section: s === was ? '' : s, bar: o.number(at(Math.max(0, row[0])) + 0.1) + Math.min(0, row[0]), at: Math.max(0, t), bars: row}; was = s; return x; })});
+        blocks.push({gap, cue, abc: [...head, ...body].join('\n') + '\n', rows: rows.map(row => { const s = section(row[0]), t = at(row[0]), x = {section: s === was ? '' : s, bar: o.number(at(Math.max(0, row[0])) + 0.1) + Math.min(0, row[0]), at: Math.max(0, t), bars: row, notes: show.map(p => row.flatMap(b => of(p, b).all.map(e => e[2]).filter(i => i >= 0)))}; was = s; return x; })});
       });
-      return {name, blocks, swing: w0.swing};
+      return {name, singers: show.map(({id, name, at}) => ({id, name, at})), says: words.map(w => safe(w.text).replace(/~/g, ' ')), blocks, swing: w0.swing};
     }
     if (o.how === 'each') return parts.map(p => sheet(p.name, [p], [p], 34, true)).filter(p => p.blocks.length);
     const all = sheet(parts.length > 1 ? 'All parts' : parts[0].name, parts, lead && harmonies.length ? harmonies : parts, 40, false); return all.blocks.length ? [all] : [];
@@ -104,24 +79,55 @@ const Printing = (() => {
   const PAPER = 720, NOTE = 'Written out from the recording by computer: a first draft. Where the page and the recording disagree, go with the recording.';
   const el = (tag, name, ...kids) => { const e = document.createElement(tag); if (name) e.className = name; e.append(...kids); return e; };
   const clock = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+  // Drawn again after a word is moved, only the music that changed is drawn anew. Gives what is where: words: [{v, i, el}], v the singer and i the word's place
+  // in the song; notes: {singer: Map of note to its drawing}; move: see below
   function draw(box, all, info) {
-    box.replaceChildren(...all.map(p => {
+    const shape = JSON.stringify([info, all.map(p => [p.name, p.swing, p.blocks.map(b => [b.gap, b.cue])])]), out = {words: [], notes: {}}, slots = [];
+    if (box.shape !== shape || box.children.length !== all.length) box.replaceChildren(...all.map(p => {
       const s = el('section', 'page', el('div', 'top', el('h1', '', info.title), el('h2', '', p.name), el('p', '', [...(p.swing ? ['Swing'] : []), ...info.about].join('.  ') + '.'), el('p', 'draft', NOTE)));
       p.blocks.forEach(b => { if (b.gap) s.append(el('p', 'gap', b.gap + '.', ...(b.cue ? [' Listen for: ', el('b', '', `\u201c${b.cue}\u201d`)] : []))); s.append(el('div', 'music')); }); return s;
     }));
+    box.shape = shape;
     all.forEach((p, i) => p.blocks.forEach((b, k) => {
-      const at = box.children[i].querySelectorAll('.music')[k], big = /^V:2/m.test(b.abc) ? 0.8 : 0.95;
-      ABCJS.renderAbc(at, b.abc, {staffwidth: PAPER / big - 12, scale: big, oneSvgPerLine: true, paddingleft: 0, paddingright: 0, paddingtop: 2, paddingbottom: 4, add_classes: true, format: {vocalfont: 'Georgia 17', gchordfont: 'Arial 14 bold', voicefont: 'Georgia 13'}});
-      // two words may stand edge to edge, so room is made for larger letters than are shown (.line .abcjs-lyric in one.css, so only once it is drawn)
-      // abcjs gives its box a height of its own and leaves room around a line; the page wants the line as tall as what is drawn
-      at.removeAttribute('style'); [...at.children].forEach((line, r) => {
-        const row = b.rows[r], svg = line.matches('svg') ? line : line.querySelector('svg'), ink = svg.getBBox(), w = Math.max(parseFloat(svg.getAttribute('width')), ink.x + ink.width + 1);
-        svg.setAttribute('viewBox', `0 ${ink.y - 3} ${w} ${ink.height + 6}`); svg.removeAttribute('width'); svg.removeAttribute('height'); svg.style.cssText = `width:${Math.min(1, w / PAPER) * 100}%;height:auto`;
-        const wrap = el('div', 'line', ...(row ? [el('p', 'where', ...(row.section ? [el('b', '', row.section), ' '] : []), row.bar > 0 ? `bar ${row.bar} ` : 'before bar 1 ', el('span', '', clock(row.at)))] : [])); line.replaceWith(wrap); wrap.append(svg);
-      });
+      const at = box.children[i].querySelectorAll('.music')[k], text = JSON.stringify([b.abc, b.rows]); if (at.text !== text) { at.heads = music(at, b); at.text = text; }
+      for (const [v, note, els, said] of at.heads) {
+        const {id, at: under} = p.singers[v], notes = out.notes[id] ||= new Map(), first = !notes.has(note); notes.set(note, [...(notes.get(note) || []), ...els]);
+        if (first) { const slot = {id, note, said, says: p.says, has: under.flatMap((j, w) => j === note ? [w] : [])}; slots.push(slot); if (said && slot.has.length) letter(slot); }
+      }
     }));
+    const gather = () => { out.words = slots.flatMap(s => (s.els || []).map((el, k) => ({v: s.id, i: s.has[k], el}))); }; gather();
+    // the words put under other notes at once, in the lines as they stand; places as placing.js gives them. False when a word has nowhere to go without drawing again
+    out.move = places => {
+      const now = slots.map(s => places[s.id].flatMap((j, w) => j === s.note ? [w] : [])), changed = slots.flatMap((s, k) => now[k].join() === s.has.join() ? [] : [k]); if (changed.some(k => !slots[k].said)) return false;
+      for (const k of changed) { slots[k].has = now[k]; letter(slots[k]); } gather(); return true;
+    };
+    return out;
+  }
+  // one piece of music drawn into its place. For each note drawn: [singer, note, its drawing, the lettering under it or null]
+  function music(at, b) {
+    const big = /^V:2/m.test(b.abc) ? 0.8 : 0.95, heads = [];
+    const [tune] = ABCJS.renderAbc(at, b.abc, {staffwidth: PAPER / big - 12, scale: big, oneSvgPerLine: true, paddingleft: 0, paddingright: 0, paddingtop: 2, paddingbottom: 4, add_classes: true, selectTypes: false, format: {vocalfont: 'Georgia 17', gchordfont: 'Arial 14 bold', voicefont: 'Georgia 13'}});
+    // two words may stand edge to edge, so room is made for larger letters than are shown (.line .abcjs-lyric in one.css, so only once it is drawn)
+    // abcjs gives its box a height of its own and leaves room around a line; the page wants the line as tall as what is drawn
+    at.removeAttribute('style'); [...at.children].forEach((line, r) => {
+      const row = b.rows[r], svg = line.matches('svg') ? line : line.querySelector('svg'), ink = svg.getBBox(), w = Math.max(parseFloat(svg.getAttribute('width')), ink.x + ink.width + 1);
+      svg.setAttribute('viewBox', `0 ${ink.y - 3} ${w} ${ink.height + 6}`); svg.removeAttribute('width'); svg.removeAttribute('height'); svg.style.cssText = `width:${Math.min(1, w / PAPER) * 100}%;height:auto`;
+      const wrap = el('div', 'line', ...(row ? [el('p', 'where', ...(row.section ? [el('b', '', row.section), ' '] : []), row.bar > 0 ? `bar ${row.bar} ` : 'before bar 1 ', el('span', '', clock(row.at)))] : [])); wrap.start = row?.at ?? 0; line.replaceWith(wrap); wrap.append(svg);
+    });
+    tune.lines.forEach((line, r) => (line.staff || []).forEach((st, v) => {
+      let n = 0; for (const e of st.voices[0] || []) {
+        if (e.el_type !== 'note' || e.rest) continue; const note = b.rows[r]?.notes[v]?.[n++], els = (e.abselem?.elemset || []).filter(x => x?.getBoundingClientRect); if (note === undefined) continue;
+        const said = els.flatMap(x => x.matches('.abcjs-lyric') ? [x] : [...x.querySelectorAll('.abcjs-lyric')])[0] || null; heads.push([v, note, els.filter(x => x !== said), said]);
+      }
+    }));
+    return heads;
+  }
+  // the words of one note as lettering: abcjs draws those that share a note as one, and here each is a piece of its own, to be tapped and lit
+  function letter(s) {
+    const bits = s.has.flatMap((w, k) => [...(k ? ['\u00a0'] : []), s.says[w]]).map(t => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'tspan'); e.textContent = t; return e; });
+    (s.said.querySelector('tspan') || s.said).replaceChildren(...(bits.length ? bits : ['\u00a0'])); s.els = bits.filter((_, k) => k % 2 === 0);
   }
 
-  return {place, lend, pages, draw, PAPER};
+  return {pages, draw, PAPER};
 })();
 if (typeof module !== 'undefined') module.exports = Printing;

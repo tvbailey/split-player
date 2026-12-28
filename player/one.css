@@ -129,18 +129,21 @@ html.one{
   & #oSingers{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:4px} & #oSingers button{background:var(--glass);border-left:6px solid var(--c);padding:4px 8px;font-size:14px;line-height:1.15;min-height:48px} & #oSingers button[aria-pressed=true]{background:var(--c,var(--acc));color:var(--dark)}
 
   /* the page to print: white, whatever the colors of the song. The printer gets it alone */
-  & #oPaper{position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;grid-template-rows:auto auto minmax(0,1fr)} & #oPaper[hidden]{display:none}
+  & #oPaper{position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr)} & #oPaper[hidden]{display:none}
   & #pBar{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px 8px;font-size:14px} & #pBar button{font-size:14px;background:var(--glass)} & #pBar button[aria-pressed=true]{background:var(--ink)} & #pBar button:disabled{opacity:.45}
   & #pHow{display:flex;gap:4px} & #pHow[hidden]{display:none} & #pBar #pGo{margin-left:auto;background:var(--acc);color:var(--dark);font-weight:600;padding:0 20px} & #pSay{margin:0;padding:0 12px 6px;font-size:14px;color:var(--dim)} & #pSay:empty{display:none}
   @media(max-width:560px){& #pGo{order:1} & #pBar .tick{order:2}}
-  & #pView{overflow:hidden auto;scrollbar-gutter:stable;overscroll-behavior:contain;background:#8a8680;padding:8px} & #pPages{width:776px;margin:auto}
+  & .moving #pView{overflow:auto} & #pTools{grid-row:4;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 8px max(8px,env(safe-area-inset-bottom))} & #pTools[hidden]{display:none} & #mSay{flex:1 0 100%;margin:0;min-height:20px;font-size:14px}
+  & #pTools button{min-height:48px;background:var(--glass);font-size:15px} & #pTools :is(#mLeft,#mRight){flex:1;max-width:120px;font-size:22px} & #mDone{margin-left:auto} & #pTools button:disabled{opacity:.45}
+  @media screen{& #pPages .aimed path,& #pPages :is(text,tspan).aimed,& #pPages text.aimed tspan{fill:#c22f0a} & #pPages .aimed:is(text,tspan){text-decoration:underline;font-weight:700} & .moving #pPages{cursor:pointer}}
+  & #pView{grid-row:3;overflow:hidden auto;scrollbar-gutter:stable;overscroll-behavior:contain;background:#8a8680;padding:8px} & #pPages{width:776px;margin:auto}
   & #pPages{color:#111;font:14px/1.4 Georgia,"Times New Roman",serif}
   & #pPages .page{background:#fff;padding:28px;margin-bottom:12px} & #pPages :is(h1,h2,p){margin:0;font-family:inherit;color:inherit}
   & #pPages h1{font-size:26px;font-weight:600;line-height:1.15} & #pPages h2{font-size:18px;font-weight:400;font-style:italic} & #pPages .top{margin-bottom:10px} & #pPages .draft{color:#555;font-size:12px}
   & #pPages .gap{border-top:1px solid #bbb;margin-top:8px;padding-top:5px;font-style:italic;color:#444;break-after:avoid} & #pPages .line{break-inside:avoid;margin-top:4px} & #pPages .where{font-size:13px} & #pPages .where b{font-size:16px;margin-right:4px} & #pPages .where span{color:#666}
   & #pPages .line .abcjs-lyric{font-size:18px} & #pPages svg{display:block;max-width:100%;overflow:visible}
   @media print{ &:has(#oPaper:not([hidden])){
-    &,& body{height:auto!important;overflow:visible!important;background:#fff!important} & body>:not(#oPaper),& #pBar,& #pSay{display:none!important}
+    &,& body{height:auto!important;overflow:visible!important;background:#fff!important} & body>:not(#oPaper),& #pBar,& #pSay,& #pTools{display:none!important}
     & #oPaper{position:static;display:block;background:#fff} & #pView{overflow:visible;padding:0;background:#fff} & #pPages{width:auto;zoom:1!important} & #pPages .page{padding:0;margin:0} & #pPages .page+.page{break-before:page}
   }}
 

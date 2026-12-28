@@ -63,7 +63,7 @@
       .catch(e => { throw new Error(e && e.type === 'popup_closed' || e && e.error === 'access_denied' ? 'You closed the sign-in, so nothing was done.' : e && e.type === 'popup_failed_to_open' ? 'The sign-in window was blocked. Allow pop-ups for this page, then try again.' : 'The sign-in did not work. Try again.'); });
   }
   const mb = p => Math.round(p.files.reduce((n, f) => n + f.size, 0) / 1e6);
-  const KINDS = {chords: 'chords', sections: 'section names', lyrics: 'lyrics', fixes: 'moves', notes: 'note changes', color: 'color'};
+  const KINDS = {chords: 'chords', sections: 'section names', lyrics: 'lyrics', fixes: 'moves', notes: 'note changes', words: 'words moved on the page', color: 'color'};
   // his changes, both ways; gives what there is to say about it
   async function changes() {
     const r = await Sync.run({storage: localStorage, drive, slugs: here.map(s => s.slug)}); waits();

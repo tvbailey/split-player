@@ -1,10 +1,10 @@
 // Keeps one thing changed on the mixer page (the chords, or the lyrics): a copy on this device, and the page's own
-// database, which every device reads. field names it, in what the page says too; read turns what was stored into a value
+// database, which every device reads. field names it, in what the page says too unless it has another name there; read turns what was stored into a value
 // (undefined when it cannot), write turns a value into what is stored; null is "nothing kept".
 // The newest change wins, and one that cannot be read is never written over. Nothing can be changed until the database has answered, or an older copy on this
 // device could replace newer work done on another. show gives false when it could not draw just then.
 'use strict';
-function saver({claude, field, read, write, local, show, say, wait = 10000, again = 1500, aside = globalThis.INAPP?.aside}) {
+function saver({claude, field, name = field, read, write, local, show, say, wait = 10000, again = 1500, aside = globalThis.INAPP?.aside}) {
   const value = d => d[field] === null ? null : read(d[field]) ?? undefined;
   const whole = d => d && Number.isFinite(d.at) && (d[field] === null || value(d) !== undefined) ? {at: d.at, [field]: d[field]} : null;
   const pause = ms => new Promise(r => setTimeout(r, ms));
@@ -32,7 +32,7 @@ function saver({claude, field, read, write, local, show, say, wait = 10000, agai
     if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
     const doc = snap.exists ? snap.data() : null, theirs = whole(doc);
     clearTimeout(timer);
-    if (doc && !theirs) { ready = false; note = true; return say('Your saved ' + field + ' cannot be read, so changes are off. They have not been touched.'); }
+    if (doc && !theirs) { ready = false; note = true; return say('Your saved ' + name + ' cannot be read, so changes are off. They have not been touched.'); }
     ready = true; if (note) { note = false; say(''); }
     if (doc && Number.isFinite(doc.at)) seen = Math.max(seen, doc.at);
     if (theirs && (!mine || theirs.at > mine.at)) { mine = theirs; local.set(mine); tell(); }
@@ -46,8 +46,8 @@ function saver({claude, field, read, write, local, show, say, wait = 10000, agai
   const newer = () => { const e = claude ? null : whole(local.get()); return e && (!mine || e.at > mine.at) ? e : null; };
   if (!claude) { ready = true; if (typeof addEventListener === 'function') addEventListener('storage', () => { const e = newer(); if (e) { mine = e; unseen = tell() === false ? e : null; } }); }
   else {
-    note = true; say('Reading your saved ' + field + '…');
-    timer = setTimeout(() => { say('This page cannot reach your saved ' + field + ' yet, so changes are off.'); }, wait);
+    note = true; say('Reading your saved ' + name + '…');
+    timer = setTimeout(() => { say('This page cannot reach your saved ' + name + ' yet, so changes are off.'); }, wait);
     (async () => claude.use('db'))().then(db => {
       if (!db) return stop(cannot);
       ref = db.doc(field + '/song');

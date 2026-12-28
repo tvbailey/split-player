@@ -239,8 +239,10 @@ else (() => {
       el('p', 'oKeys', {'aria-hidden': 'true'}, ...[['Space', 'play'], ['\u2190 \u2192', '5 s'], ['L', 'loop']].map(([k, t]) => el('span', '', {}, el('b', '', {textContent: k}), t)))));
     document.body.append(el('div', 'oPaper', {hidden: true, role: 'dialog', 'aria-label': 'The page to print'},
       el('div', 'pBar', {}, el('button', 'pShut', {textContent: 'Close', onclick: () => paper_(false)}), el('div', 'pHow', {role: 'group', 'aria-label': 'What to print'}, ...[['together', 'All parts'], ['each', 'Each singer']].map(([k, t]) => el('button', 'p-' + k, {textContent: t, onclick: () => { print_.how = k; sheets(); }}))),
-        ...[['words', 'Words'], ['chords', 'Chords']].map(([k, t]) => el('button', 'p-' + k, {className: 'tick', textContent: t, onclick: () => { print_[k] = !print_[k]; sheets(); }})), el('button', 'pGo', {textContent: 'Print', onclick: () => window.print()})),
-      el('p', 'pSay', {role: 'status'}), el('div', 'pView', {}, el('div', 'pPages'))));
+        ...[['words', 'Words'], ['chords', 'Chords']].map(([k, t]) => el('button', 'p-' + k, {className: 'tick', textContent: t, onclick: () => { print_[k] = !print_[k]; sheets(); }})), el('button', 'pMove', {className: 'tick', textContent: 'Move words', 'aria-pressed': 'false', onclick: () => moving_(!moving)}), el('button', 'pGo', {textContent: 'Print', onclick: () => { settle(); window.print(); }})),
+      el('p', 'pSay', {role: 'status'}), el('div', 'pView', {}, el('div', 'pPages', {onclick: tapWord})),
+      el('div', 'pTools', {hidden: true}, el('p', 'mSay', {role: 'status'}), el('button', 'mLeft', {textContent: '\u2190', 'aria-label': 'To the note before', onclick: () => shift(-1)}), el('button', 'mRight', {textContent: '\u2192', 'aria-label': 'To the note after', onclick: () => shift(1)}),
+        el('button', 'mUndo', {textContent: 'Undo', onclick: unshift_}), el('button', 'mDone', {textContent: 'Done', onclick: () => moving_(false)}))));
     // nothing to say once it is ready
     const tell = () => $('status').classList.toggle('quiet', /^Ready/.test($('status').textContent)); new MutationObserver(tell).observe($('status'), {childList: true, characterData: true, subtree: true}); tell();
     $('wCancel').after(el('button', 'oNoPaste', {textContent: 'Back to the chords', onclick: () => { wants = false; if (!S.reworked()) $('wCancel').click(); chart(); }}));
@@ -263,7 +265,7 @@ else (() => {
     if (k === 'chord' && !$('editor').hidden) $('edit').click(); if (k === 'parts' && !$('pEdit').hidden) $('pOpen').click();
     $('oShade').hidden = $('s-' + k).hidden = true; if (back && from) from.focus({preventScroll: true});
   }
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (laid && !$('oPaper').hidden) paper_(false); else if (shown) shut(true); else if (lens.part && $('tOne').offsetParent) look({back: true}); } });
+  document.addEventListener('keydown', e => { if (moving && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && target && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); shift(e.key === 'ArrowLeft' ? -1 : 1); } if (e.key === 'Escape') { if (moving) moving_(false); else if (laid && !$('oPaper').hidden) paper_(false); else if (shown) shut(true); else if (lens.part && $('tOne').offsetParent) look({back: true}); } });
 
   // ---- the middle
   const now_ = () => One.places(view, beside, middle, THREE.matches ? 3 : WIDE.matches ? 2 : 1);
@@ -429,6 +431,7 @@ else (() => {
     keeper = saver({claude: window.claude, field: 'notes', read: NoteFix.read, write: NoteFix.pack, wait: 10000,
       local: {get: () => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }, set: v => { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {} }},
       show: v => { fixes = v || []; past = []; picked = spot = null; ranged = []; S.renote(); notes(); }, say: t => { told = t; if (keeper) notes(); }});
+    keepMoves();
   };
   function put(next, now) {
     if (!keeper?.ready()) return notes();
@@ -550,29 +553,84 @@ else (() => {
   function wordsSung() {
     const l = S.lines(); return l.flatMap((x, i) => {
       if (x.kind !== 'sung' || x.t === null) return []; const w = x.text.split(/[\s\u2013\u2014]+/).map(text => ({text, code: Lyrics.mark(text)})).filter(x => x.code !== null);
-      const at = One.wordTimes(w.map(x => x.code), S.sung(), x.t, l.find((y, j) => j > i && y.t !== null)?.t ?? length()); return w.map((x, k) => ({text: x.text, t: at[k]}));
+      const at = One.wordTimes(w.map(x => x.code), S.sung(), x.t, l.find((y, j) => j > i && y.t !== null)?.t ?? length()); return w.map((x, k) => ({text: x.text, t: at[k], code: x.code}));
     });
   }
-  function sheets() {
+  let page_ = null;                                         // what the page was made from, and what Printing.draw says is where on it, with parts, sung: the words of the song, and at: the note each is under
+  // still: the same page with a word moved, drawn at once and in place
+  function sheets(still) {
     const all = singers().filter(k => S.notes()[k]?.length), beats = S.beats(), words = wordsSung(), say = t => { $('pSay').textContent = t; }, found = VOICES.filter(k => S.found()[k]?.length);
-    for (const k of ['together', 'each']) $('p-' + k).setAttribute('aria-pressed', print_.how === k); for (const k of ['words', 'chords']) $('p-' + k).setAttribute('aria-pressed', print_[k] && !(k === 'words' && !words.length)); $('p-words').disabled = !words.length;
-    $('pHow').hidden = all.length < 2; $('pGo').disabled = true; $('pPages').replaceChildren(); say('Drawing the page\u2026');
-    library().then(() => new Promise(r => setTimeout(r, 30))).then(() => {
+    if (!words.length || !print_.words) moving = false;
+    for (const k of ['together', 'each']) $('p-' + k).setAttribute('aria-pressed', print_.how === k); for (const k of ['words', 'chords']) $('p-' + k).setAttribute('aria-pressed', print_[k] && !(k === 'words' && !words.length)); $('p-words').disabled = $('pMove').disabled = !words.length;
+    $('pHow').hidden = all.length < 2;
+    const draw = () => {
       if ($('oPaper').hidden) return; if (beats.length > 2) sung ||= Staff.manner(found.map(k => S.found()[k]), beats);
-      const key = S.song.key && Number.isInteger(S.song.key.tonic) ? S.song.key : {tonic: S.home(), minor: false}, keyed = One.keyName(S.chords(), S.home(), S.semis(), S.song.key), moved = S.semis();
-      const pages = !sung ? [] : Printing.pages({how: print_.how, sung, beats, key, semis: moved, per: S.perBar(), pickup: S.song.pickup || 0, sections: parts, number: t => One.at(bars, t) + 1, words: print_.words ? words : [],
-        chords: print_.chords ? S.chords().map(c => [c[0], S.named(c[1])]) : null, parts: all.map(k => ({id: k, name: named(k), notes: S.notes()[k], late: sung.late[found.indexOf(k)] ?? 0}))});
+      const key = S.song.key && Number.isInteger(S.song.key.tonic) ? S.song.key : {tonic: S.home(), minor: false}, keyed = One.keyName(S.chords(), S.home(), S.semis(), S.song.key), moved = S.semis(), given = all.map(k => ({id: k, name: named(k), notes: S.notes()[k], late: sung?.late[found.indexOf(k)] ?? 0}));
+      const pages = !sung ? [] : Printing.pages({how: print_.how, sung, beats, key, semis: moved, per: S.perBar(), pickup: S.song.pickup || 0, sections: parts, number: t => One.at(bars, t) + 1, words: print_.words ? words : [], moves,
+        chords: print_.chords ? S.chords().map(c => [c[0], S.named(c[1])]) : null, parts: given});
       const about = [...(keyed ? ['Key of ' + keyed] : []), ...(moved ? [`${Math.abs(moved)} half step${Math.abs(moved) === 1 ? '' : 's'} ${moved > 0 ? 'up' : 'down'} from the recording`] : []), ...(print_.chords && S.capo() ? ['Chord shapes for capo ' + S.capo()] : [])];
-      fitPaper(); Printing.draw($('pPages'), pages, {title: S.song.title, about}); $('pGo').disabled = !pages.length;
-      say(pages.length ? (words.length ? '' : 'No lyrics are saved for this song, so the page has no words.') : 'There is nothing to write as sheet music in this song.');
-    }).catch(e => { loading = window.ABCJS ? loading : null; say(window.ABCJS ? 'The page could not be drawn.' : 'The sheet music could not load. Check the connection, then try again.'); if (window.ABCJS) throw e; });
+      if (!still) fitPaper(); page_ = Object.assign(Printing.draw($('pPages'), pages, {title: S.song.title, about}), {parts: given, sung: words}); loose = false; $('pGo').disabled = !pages.length;
+      say(pages.length ? (words.length ? '' : 'No lyrics are saved for this song, so the page has no words.') : 'There is nothing to write as sheet music in this song.'); aim();
+    };
+    if (still) return draw();
+    $('pGo').disabled = true; $('pPages').replaceChildren(); page_ = null; aim(); say('Drawing the page\u2026');
+    library().then(() => new Promise(r => setTimeout(r, 30))).then(draw).catch(e => { loading = window.ABCJS ? loading : null; say(window.ABCJS ? 'The page could not be drawn.' : 'The sheet music could not load. Check the connection, then try again.'); if (window.ABCJS) throw e; });
   }
-  const fitPaper = () => { $('pPages').style.zoom = Math.min(1.25, ($('pView').clientWidth - 16) / (Printing.PAPER + 56)); };
+  const fitPaper = () => { const fit = ($('pView').clientWidth - 16) / (Printing.PAPER + 56); $('pPages').style.zoom = Math.min(1.25, moving ? Math.max(0.9, fit) : fit); };      // moving words, large enough to tap: a phone then shows part of a line
   function paper_(on) {
-    if (on === !$('oPaper').hidden) return; $('oPaper').hidden = !on; $('one').inert = on;
-    if (on) { named_ = document.title; document.title = S.song.title + ' - vocal parts'; if (S.playing()) $('play').click(); sheets(); $('pShut').focus({preventScroll: true}); } else { document.title = named_; $('pPages').replaceChildren(); $('nPrint').focus({preventScroll: true}); }      // the title is what a saved PDF is called
+    if (on === !$('oPaper').hidden) return; $('oPaper').hidden = !on; $('one').inert = on; moving = false; target = null;
+    if (on) { named_ = document.title; document.title = S.song.title + ' - vocal parts'; if (S.playing()) $('play').click(); sheets(); $('pShut').focus({preventScroll: true}); } else { document.title = named_; $('pPages').replaceChildren(); page_ = null; $('nPrint').focus({preventScroll: true}); }      // the title is what a saved PDF is called
   }
   addEventListener('resize', () => { if (laid && !$('oPaper').hidden) fitPaper(); });
+
+  // ---- moving the words on the page: tap one, then the arrows. The moves are kept with the song (placing.js)
+  let moves = [], before = [], mover = null, said = '', moving = false, target = null, lit_ = [], loose = false;      // target: the word tapped, {v, i}; loose: words were moved and the lines not laid out again yet
+  function keepMoves() {
+    const key = 'harmony-mixer-' + S.song.slug + '-words';
+    mover = saver({claude: window.claude, field: 'words', name: 'word places', read: Placing.read, write: Placing.read,
+      local: {get: () => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }, set: v => { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {} }},
+      show: v => { moves = v || []; before = []; if (page_) steady(() => sheets(true)); }, say: t => { said = /^(Saving|Saved|Kept on this device\.$)/.test(t) ? '' : t; if (laid) aim(); }});
+  }
+  const spot_ = () => page_ && target ? page_.at[target.v]?.[target.i] ?? -1 : -1;
+  // the note an arrow would take the word to, or null: one that is on the page, and not past another word
+  function next_(dir) { if (spot_() < 0) return null; const {v, i} = target, j = Placing.step(page_.at[v], i, dir, page_.parts.find(p => p.id === v).notes.length); return j !== null && page_.notes[v]?.has(j) ? j : null; }
+  // the word tapped, its note, and what can be done with it
+  function aim() {
+    for (const e of lit_) e.classList.remove('aimed'); lit_ = []; if (page_) page_.at = Placing.spread(page_.sung, page_.parts, moves);
+    const at = page_?.words.find(w => target && w.v === target.v && w.i === target.i), on = moving && at; if (page_ && !at) target = null;
+    $('oPaper').classList.toggle('moving', moving); $('pMove').setAttribute('aria-pressed', moving); $('pTools').hidden = !moving; $('mUndo').disabled = !before.length || !mover?.ready();
+    for (const [k, dir] of [['mLeft', -1], ['mRight', 1]]) $(k).disabled = !on || !mover?.ready() || next_(dir) === null; if (!moving) return;
+    if (on) { const {v, i} = target, note = page_.at[v][i]; lit_ = [at.el, ...(page_.notes[v].get(note) || [])]; for (const e of lit_) e.classList.add('aimed'); }
+    const p = on && page_.parts.find(p => p.id === target.v), wall = on && [-1, 1].find(d => next_(d) === null && page_.at[target.v].some((j, k) => j === spot_() && (k - target.i) * d > 0));
+    $('mSay').textContent = said || (on ? `\u201c${page_.sung[target.i].text}\u201d, ${p.name}, bar ${One.at(bars, p.notes[spot_()][0] + 0.1) + 1}${wall ? `. To go ${wall > 0 ? 'right' : 'left'}, move the word ${wall > 0 ? 'after' : 'before'} it first.` : ''}` : 'Tap a word, then move it with the arrows.');
+  }
+  // the word jumps to its note at once; the lines are laid out again when he is done, or before printing, which on a phone takes a second or more
+  function place_(next) {
+    moves = next; mover.save(moves.length ? moves : null); if (page_.move(Placing.spread(page_.sung, page_.parts, moves))) { loose = true; aim(); } else steady(() => sheets(true)); inView();
+  }
+  const settle = () => { if (loose && page_) sheets(true); };
+  addEventListener('beforeprint', settle);
+  function shift(dir) { const j = next_(dir); if (j === null || !mover?.ready()) return; before.push(moves); place_(Placing.change(page_.sung, page_.parts, moves, target.v, target.i, j)); }
+  function unshift_() { if (before.length && mover?.ready()) place_(before.pop()); }
+  function inView() {
+    const e = lit_[0]; if (!e) return; const b = e.getBoundingClientRect(), box = $('pView'), v = box.getBoundingClientRect(), off = (a, z, lo, hi) => a < lo + 48 ? a - lo - 48 : z > hi - 48 ? z - hi + 48 : 0;
+    box.scrollBy(off(b.left, b.right, v.left, v.right), off(b.top, b.bottom, v.top, v.bottom));
+  }
+  // whatever changes, the line he was looking at stays where it is
+  function steady(change) {
+    const box = $('pView'), top = box.getBoundingClientRect().top, x = box.scrollLeft, lines = () => [...$('pPages').querySelectorAll('.page')].map(p => [...p.querySelectorAll('.line')]);
+    let page = -1, line = null; lines().some((l, i) => { line = l.find(e => e.getBoundingClientRect().bottom > top + 20); page = i; return line; }); const was = line?.getBoundingClientRect().top, t = line?.start;
+    change(); if (!line) return; const now = lines()[page]?.findLast(e => e.start <= t + 0.01); if (now) box.scrollTop += now.getBoundingClientRect().top - was; box.scrollLeft = moving ? x : 0;
+  }
+  function moving_(on) {
+    if (on && !print_.words) { print_.words = true; moving = true; return sheets(); }
+    steady(() => { moving = on; if (!on) settle(); aim(); fitPaper(); });
+  }
+  function tapWord(e) {
+    if (!moving || !page_) return; let best = null, near = 28;
+    for (const w of page_.words) { const b = w.el.getBoundingClientRect(), d = Math.hypot(Math.max(0, b.left - e.clientX, e.clientX - b.right), Math.max(0, b.top - e.clientY, e.clientY - b.bottom)); if (d < near) { near = d; best = w; } }
+    target = best && {v: best.v, i: best.i}; aim();
+  }
 
   // the chords, the sections, the words, the key or the speed are not what they were
   L.changed = () => {
