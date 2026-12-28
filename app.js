@@ -47,21 +47,9 @@
   }
   $('drop').onclick = () => { if (busy) return; removing = !removing; show().catch(wrong); };
 
-  // ---- Google: a tap each time, good for an hour. The pass is kept for this window only, since opening a song leaves this page
-  const PASS = 'split-player-pass', pass = {
-    get(left = 0) { try { const p = JSON.parse(sessionStorage.getItem(PASS)); return p && p.until > Date.now() + left ? p.pass : null; } catch (e) { return null; } },
-    set(r) { try { sessionStorage.setItem(PASS, JSON.stringify({pass: r.access_token, until: Date.now() + ((+r.expires_in || 3600) - 120) * 1000})); } catch (e) {} },
-    drop() { drive = null; try { sessionStorage.removeItem(PASS); } catch (e) {} },
-  };
+  // ---- Google (signin.js). The pass is kept for this window only, since opening a song leaves this page
+  const pass = {get: SignIn.get, drop() { drive = null; SignIn.drop(); }}, google = SignIn.load, google_ = SignIn.ready, signIn = SignIn.ask;
   const open = p => { drive = Drive({fetch: (...a) => window.fetch(...a), pass: p, put: Add.put}); };
-  const google = () => window.google && google_() ? Promise.resolve() : new Promise((yes, no) => { const s = tag('script'); s.src = 'https://accounts.google.com/gsi/client'; s.onload = yes; s.onerror = () => { s.remove(); no(new Error('Google did not load.')); }; document.head.append(s); });
-  const google_ = () => window.google.accounts && window.google.accounts.oauth2;
-  let client = null, told = null;
-  function signIn() {
-    client ||= google_().initTokenClient({client_id: CLIENT_ID, scope: 'https://www.googleapis.com/auth/drive.file', prompt: '', callback: r => told.yes(r), error_callback: e => told.no(e)});
-    return new Promise((yes, no) => { told = {yes, no}; client.requestAccessToken(); }).then(r => { if (r.error) throw r; pass.set(r); return r.access_token; })
-      .catch(e => { throw new Error(e && e.type === 'popup_closed' || e && e.error === 'access_denied' ? 'You closed the sign-in, so nothing was done.' : e && e.type === 'popup_failed_to_open' ? 'The sign-in window was blocked. Allow pop-ups for this page, then try again.' : 'The sign-in did not work. Try again.'); });
-  }
   const mb = p => Math.round(p.files.reduce((n, f) => n + f.size, 0) / 1e6);
   const KINDS = {chords: 'chords', sections: 'section names', lyrics: 'lyrics', fixes: 'moves', notes: 'note changes', words: 'words moved on the page', color: 'color'};
   // his changes, both ways; gives what there is to say about it

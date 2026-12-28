@@ -140,6 +140,6 @@ const Fixes = (() => {
       },
     };
   }
-  return {SPARE, put, notes, all, view, settle, choose, drop, read, desk};
+  return {SPARE, FADE, put, notes, all, view, settle, choose, drop, read, desk};
 })();
 if (typeof module !== 'undefined') module.exports = Fixes;

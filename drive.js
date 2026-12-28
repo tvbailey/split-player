@@ -48,6 +48,15 @@ function Drive({fetch, pass, put}) {
         await write('request.json', wish({title, artist, at, try: 1, file: name}), {parents: [into]});
       } catch (e) { await trash(into).catch(() => {}); throw e; }
     },
+    // a song's full-quality tracks (full.py), kept beside the songs: their list, and a way to get each. Null when there are none
+    async full(slug) {
+      const find = async (dads, name) => (await Promise.all(dads.map(d => inside(d.id)))).flat().filter(f => f.name === name && f.mimeType === FOLDER);
+      for (const room of await find(await find(await homes(), 'full'), slug)) {
+        const files = await inside(room.id), own = files.find(f => f.name === 'full.json'); if (!own) continue;
+        return {list: await (await media(own.id)).json(), get: async p => { const f = files.find(x => x.name === p); if (!f) throw new Error('The full-quality tracks are not complete in Drive.'); return (await media(f.id)).arrayBuffer(); }};
+      }
+      return null;
+    },
     async asked() {
       const read = async f => { if (!f) return null; try { return await (await media(f.id)).json(); } catch (e) { if (e instanceof SyntaxError) return null; throw e; } };
       const all = await Promise.all((await Promise.all((await waiting()).map(b => inside(b.id)))).flat().filter(f => f.mimeType === FOLDER).map(async f => {

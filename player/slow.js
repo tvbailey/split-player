@@ -28,6 +28,7 @@ class KeyKeeper {
     this.reset();
   }
   setRate(rate, semis = 0) {
+    const ms = m => Math.round(this.fs * m / 1000);
     this.s = 2 ** (Math.min(6, Math.max(-6, semis)) / 12) / Math.min(1, Math.max(0.4, rate));
     // a higher key pushes the highest sounds past what can be played, where they would fold back as a whistle: take them off as they arrive
     const top = 0.84 / this.s; this.sift = semis > 0 && top < 1;
@@ -35,7 +36,7 @@ class KeyKeeper {
       const g = Math.tan(Math.PI * top / 2);
       f.a = 1 / (1 + g * (g + 1 / f.q)); f.b = g * f.a; f.c = g * f.b;
     }
-    this.back = Math.max(Math.round(Math.abs(this.s - 1) * this.step), this.reach + 8);        // how far a step goes, either way
+    this.back = Math.max(Math.round(Math.abs(this.s - 1) * this.step), this.reach + ms(7));        // how far a step goes, either way, and never less than 7 ms: nearer than that, the sound best matches itself, and it would step on the spot
     this.low = Math.ceil(this.fade * this.s) + 2 * this.hop;             // the least it may trail by
     // room to wait until a drum hit is out of reach of the step
     this.spare = Math.round((this.back + this.reach + this.fade * this.s) * Math.abs(this.s - 1) / this.s) + 4 * this.hop;

@@ -233,6 +233,8 @@ h2{font:600 22px/1.2 Fraunces,Georgia,serif;margin:0 0 12px}
 </div>
 <div class="lvl"><button id="levels">Reset levels</button></div>
 <div id="export">
+<div id="xHow" role="group" aria-label="Quality" hidden><button id="xSmall" aria-pressed="true">Practice quality</button><button id="xFull" aria-pressed="false">Full quality</button></div>
+<p id="xSay" hidden></p>
 <button id="keepMix" hidden>Save this mix</button>
 <p id="xMix"></p>
 <button id="keepAll" hidden>Save every track</button>
@@ -263,6 +265,7 @@ h2{font:600 22px/1.2 Fraunces,Georgia,serif;margin:0 0 12px}
 <script src="sections.js"></script>
 <script src="wav.js"></script>
 <script src="export.js"></script>
+<script src="fullmix.js"></script>
 <script>
 (async()=>{
 const $=id=>document.getElementById(id);
@@ -357,7 +360,17 @@ function saveTxt(){
  const m=inMix();$('xMix').textContent='One file, as the faders are now. '+Export.says(m)+(m.on.length&&audible('click')?' The click is on.':'');
  $('xAll').textContent='A zip with one file for each part'+(TR.some(t=>t.id==='click')?' and the click':'')+', your moves included, all lined up. At the recorded speed and key, whatever is set here.'+(dur?' About '+Export.size(TR.filter(t=>buf[t.id]).length,dur,ctx.sampleRate)+'.':'');
  $('keepMix').disabled=saving||!dur||!TR.some(t=>buf[t.id]&&audible(t.id));$('keepAll').disabled=saving||!dur;
+ $('xSmall').setAttribute('aria-pressed',!FULL);$('xFull').setAttribute('aria-pressed',FULL);$('xSmall').disabled=$('xFull').disabled=saving;
+ if(!FULL){$('xSay').textContent='One channel, from the small copies on this device. Works with no internet.';return}
+ const ids=TR.filter(t=>!t.spare).map(t=>t.id),n=FullMix.wanted(ids.map(id=>({id})),ids,FIXES,fader).filter(f=>f.id!=='click').length;
+ if(THEREFULL===false){$('xSay').textContent='This song has no full-quality tracks in your Google Drive yet. Choose Practice quality.';$('keepMix').disabled=$('keepAll').disabled=true;return}
+ $('xSay').textContent='Stereo, as good as the recording you added. The tracks are fetched from your Google Drive each time'+(n&&dur?`, about ${Math.max(10,Math.round(n*dur/60*2.5/10)*10)} MB for this mix`:'')+', so Wi-Fi is best.'+(THEREFULL?'':' Not every song has them yet.');
+ if(LAPTOP.matches)$('xAll').textContent='A zip with one stereo file for each part'+(TR.some(t=>t.id==='click')?' and the click':'')+', your moves included, all lined up. At the recorded speed and key, whatever is set here.'+(dur?' About '+Export.size(TR.filter(t=>buf[t.id]).length*2,dur,44100)+'.':'');
+ else{$('keepAll').disabled=true;$('xAll').textContent='At full quality this is for the laptop: the file is too big for a phone or tablet to make. Here, choose Practice quality for it.'}
 }
+let FULL=false,THEREFULL=null;const LAPTOP=matchMedia('(hover:hover) and (pointer:fine)'),fader=id=>audible(id)?g(vol[ctl(id)]):0;
+$('xSmall').addEventListener('click',()=>{FULL=false;$('sSay').textContent='';saveTxt()});
+$('xFull').addEventListener('click',()=>{FULL=true;$('sSay').textContent='';saveTxt();window.INAPP.fullThere().then(t=>{THEREFULL=t;saveTxt()},e=>{if(FULL&&!saving)$('sSay').textContent=e.message})});
 function fold(btn,box,open){$(box).hidden=!open;$(btn).setAttribute('aria-expanded',open)}
 $('more').addEventListener('click',()=>{fold('more','extras',$('extras').hidden);foldTxt();save()});
 fold('more','extras',!!saved.more);
@@ -914,14 +927,41 @@ async function trackFiles(say){
  }
  return new Blob(z.done(),{type:'application/zip'});
 }
-async function keepFile(make,named){
- const say=t=>{$('sSay').textContent=t};if(saving)return;endTry();saving=true;saveTxt();
- try{const filename=named();await DL.save({filename,data:await make(say)});say(window.INAPP?'Saved. It is in this device\u2019s downloads.':'Saved.')}
- catch(e){say('The file was not saved'+(e&&e.message?': '+e.message:'.'))}
- saving=false;saveTxt();
+// the same two files at full quality, from the tracks the laptop put in his Drive (full.py, fullmix.js): fetched one at a time, and not kept here
+async function fullSource(){
+ const f=await window.INAPP.full(),c=new OfflineAudioContext(2,1,f.rate);
+ return{files:f.files,rate:f.rate,ids:TR.filter(t=>!t.spare).map(t=>t.id),moves:FIXES,get:f.get,decode:async b=>{const a=await c.decodeAudioData(b);return Array.from({length:a.numberOfChannels},(_,i)=>a.getChannelData(i))},room:n=>[new Float32Array(n),new Float32Array(n)]};
 }
-$('keepMix').addEventListener('click',()=>keepFile(async say=>{say('Making the file. This takes a few seconds.');return new Blob([await mixFile()],{type:'audio/wav'})},()=>wavFile.named(SONG.title,Export.tag(inMix()),rate<1?Math.round(rate*100)+'%':'',semis?'key '+KC.said(semis).toLowerCase():'')));
-$('keepAll').addEventListener('click',()=>keepFile(trackFiles,()=>wavFile.named(SONG.title,'every track').replace(/wav$/,'zip')));
+async function fullMixFile(say){
+ const speed=rate,key=semis,bend=bent()&&keeper,at=new Map(TR.map(t=>[t.id,fader(t.id)]));say('Looking in your Google Drive.');
+ let all=null;const src=await fullSource(),got=await FullMix.mix({...src,gain:k=>at.get(k)||0,
+  room:n=>{all=new AudioBuffer({length:n,numberOfChannels:2,sampleRate:src.rate});return[0,1].map(i=>all.getChannelData(i))},
+  say:(i,of,bytes)=>say(`Fetching and mixing track ${i} of ${of}, ${Math.round(bytes/1e6)} MB in all. Keep this page open.`)});
+ if(!got)throw new Error('every part is off');
+ say('Making the file. Keep this page open.');
+ if(bend){
+  const c=new OfflineAudioContext(2,Math.ceil((all.length/src.rate/speed+0.3)*src.rate),src.rate),s=c.createBufferSource();await c.audioWorklet.addModule(MODULE);
+  const k=new AudioWorkletNode(c,'key-keeper',{outputChannelCount:[2],processorOptions:{rate:speed,semis:key}});s.buffer=all;s.playbackRate.value=speed;s.connect(k);k.connect(c.destination);s.start(0);all=null;all=await c.startRendering();
+ }
+ const chans=[0,1].map(i=>all.getChannelData(i));FullMix.fit(chans);return wavFile(chans,src.rate,true);
+}
+async function fullTrackFiles(say){
+ const all=TR.filter(t=>buf[t.id]),names=Export.names(all.map(t=>({id:t.id,name:t.name,sub:t.sub}))),z=Export.zip(new Date()),inside=Export.plain(SONG.title)||'Song',kept=new Map();say('Looking in your Google Drive.');
+ const src=await fullSource(),one=FullMix.together(src.files);let n=0;
+ for(const f of src.files){say(`Fetching track ${++n} of ${src.files.length}. Keep this page open.`);kept.set(f.id,await src.get(f))}
+ for(const [i,t] of all.entries()){
+  say(`Making the files: ${i+1} of ${all.length}.`);const got=await FullMix.mix({...src,get:async f=>kept.get(f.id).slice(0),gain:k=>k===t.id?one:0});if(got)z.add(inside+'/'+names[i],wavFile(got,src.rate,true));
+ }
+ return new Blob(z.done(),{type:'application/zip'});
+}
+async function keepFile(make,named){
+ const say=t=>{$('sSay').textContent=t};if(saving)return;endTry();saving=true;saveTxt();const awake=navigator.wakeLock?navigator.wakeLock.request('screen').catch(()=>null):null;
+ try{const filename=named();await DL.save({filename,data:await make(say)});say(window.INAPP?'Saved. It is in this device\u2019s downloads.':'Saved.')}
+ catch(e){say('The file was not saved'+(e&&e.message?': '+(FULL?FullMix.why(e):e.message):'.'))}
+ saving=false;saveTxt();(await awake)?.release().catch(()=>{});
+}
+$('keepMix').addEventListener('click',()=>keepFile(async say=>{if(FULL)return new Blob([await fullMixFile(say)],{type:'audio/wav'});say('Making the file. This takes a few seconds.');return new Blob([await mixFile()],{type:'audio/wav'})},()=>wavFile.named(SONG.title,Export.tag(inMix()),rate<1?Math.round(rate*100)+'%':'',semis?'key '+KC.said(semis).toLowerCase():'',FULL?'full quality':'')));
+$('keepAll').addEventListener('click',()=>keepFile(FULL?fullTrackFiles:trackFiles,()=>wavFile.named(SONG.title,'every track',FULL?'full quality':'').replace(/wav$/,'zip')));
 
 // load
 try{
@@ -936,7 +976,7 @@ try{
  PARTKEPT=saver({claude:window.claude,field:'sections',read:SP.clean,write:SP.pack,local:{get:()=>{try{return JSON.parse(localStorage.getItem(KEY+'-sections'))}catch(e){return null}},set:v=>{try{localStorage.setItem(KEY+'-sections',JSON.stringify(v))}catch(e){}}},
   show:l=>{ppast=[];PARTS=l||FOUNDPARTS;partsShow();partEditor()},say:t=>{$('pSay').textContent=t;if(PARTKEPT)partEditor()}});
  $('parts').hidden=!BEATS.length;partsShow();
- (window.INAPP?Promise.resolve(window.INAPP):window.claude?.use?.('downloads'))?.then(d=>{DL=d;$('keepMix').hidden=!d;$('keepAll').hidden=$('xAll').hidden=!d||!window.INAPP}).catch(()=>{});
+ (window.INAPP?Promise.resolve(window.INAPP):window.claude?.use?.('downloads'))?.then(d=>{DL=d;$('keepMix').hidden=!d;$('keepAll').hidden=$('xAll').hidden=!d||!window.INAPP;$('xHow').hidden=$('xSay').hidden=!d||!d.full}).catch(()=>{});
  WORDS=((await getJSON('words.json'))||{}).words||[];FINDS=Lyrics.finds(await getJSON('found.json'));
  LYRKEPT=saver({claude:window.claude,field:'lyrics',read:Lyrics.read,write:v=>v,local:{get:()=>{try{return JSON.parse(localStorage.getItem(KEY+'-lyrics'))}catch(e){return null}},set:v=>{try{localStorage.setItem(KEY+'-lyrics',JSON.stringify(v))}catch(e){}}},
   show:v=>{LYR=v;pinned=[];if(!pasting)wordsShow();return !pasting},say:t=>{$('wSay').textContent=t;if(LYRKEPT)wordsTools()}});
