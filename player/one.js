@@ -775,7 +775,7 @@ else (() => {
   }
   // faintly along the foot of each row, where in the song it sounds; the last row stands for every part folded into it
   const drawn = {}; let drawing = 0;
-  const owners = id => { const last = S.rows.some(t => t.id === 'rest') ? 'rest' : 'other'; return S.tracks().map(t => t.id).filter(t => t === id || (id === last && !S.shown(t))); };
+  const owners = id => S.tracks().map(t => t.id).filter(t => S.row(t) === id);
   function picture() {
     clearTimeout(drawing); if (!dur) return;
     const rows = S.rows.filter(t => t.id !== 'click' && S.shown(t.id)), tracks = S.tracks(), got = new Map(), todo = [...tracks];

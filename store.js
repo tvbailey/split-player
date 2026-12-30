@@ -3,7 +3,7 @@
 // Used by the app's page and by its service worker (sw.js).
 'use strict';
 const Store = (() => {
-  const SONGS = 'split-songs', FIELDS = ['chords', 'sections', 'lyrics', 'fixes', 'notes', 'words', 'color'];
+  const SONGS = 'split-songs', FIELDS = ['chords', 'sections', 'lyrics', 'fixes', 'notes', 'words', 'color', 'guitars'];
   const at = (base, slug) => `${base}stored/${slug}/`, kind = p => p.endsWith('.mp3') ? 'audio/mpeg' : 'application/json';
   function sound(pack) {
     const file = f => f && /^(audio\/[a-z0-9_-]+\.mp3|[a-z0-9_-]+\.json)$/i.test(f.path) && Number.isInteger(f.size) && f.size >= 0 && /^[0-9a-f]{64}$/.test(f.sha256);

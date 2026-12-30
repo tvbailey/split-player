@@ -41,8 +41,8 @@ const FullMix = (() => {
     let top = 0; for (const d of chans) for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); if (a > top) top = a; }
     if (top > 1e-4) for (const d of chans) for (let i = 0, g = PEAK / top; i < d.length; i++) d[i] *= g;
   }
-  // what tracks saved one by one are all turned by, so they keep the balance of the song
-  const together = files => Math.min(...files.map(f => APART / (f.peak * f.level || APART)));
+  // what tracks saved one by one are all turned by, so they keep the balance of the song. groups: the ids that go into one file together, whose peaks may meet
+  const together = (files, groups = []) => Math.min(...files.map(f => [f]).concat(groups.map(g => files.filter(f => g.includes(f.id)))).map(l => APART / (l.reduce((s, f) => s + f.peak * f.level, 0) || APART)));
   // what went wrong, for him: a browser with no room left says so in several ways
   const why = e => ['RangeError', 'EncodingError', 'NotSupportedError'].includes(e.name) ? 'this device ran out of memory for a song this long. Close other apps and try again, or save it on the laptop.' : e.message;
   return {wanted, mix, fit, together, why};

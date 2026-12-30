@@ -216,6 +216,11 @@ h2{font:600 22px/1.2 Fraunces,Georgia,serif;margin:0 0 12px}
 <div id="pick" hidden>
 <p>Tap the parts you want on their own fader. The rest play together as "Everything else."</p>
 <div id="chips"></div>
+<div id="guitars" hidden>
+<div id="gHow" role="group" aria-label="Guitars on this song"><button id="gOne">One guitar</button><button id="gTwo">Two guitars</button></div>
+<button id="gSwap">Swap the two guitars’ names</button>
+<p id="gSay" role="status"></p>
+</div>
 <button id="full">Restore the full mix</button>
 <div id="clean">
 <button id="cAsk">Clean up the separation</button>
@@ -261,6 +266,7 @@ h2{font:600 22px/1.2 Fraunces,Georgia,serif;margin:0 0 12px}
 <script src="chords.js"></script>
 <script src="lyrics.js"></script>
 <script src="fixes.js"></script>
+<script src="guitars.js"></script>
 <script src="keys.js"></script>
 <script src="sections.js"></script>
 <script src="wav.js"></script>
@@ -286,15 +292,18 @@ if(window.INAPP){document.title=SONG.title;document.querySelector('h1').textCont
 let saved={};try{saved=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
 // parts the player does not want on their own slider follow the last one, which is then called "Everything else"
 const REST=TR.some(t=>t.id==='other')?'other':'rest';
-const ROWS=REST==='other'?TR:[...TR.filter(t=>t.id!=='click'),{id:'rest',name:'Everything else',sub:'the parts you turned off',c:'--oth',def:80},...TR.filter(t=>t.id==='click')];
-const inRest={},unused=t=>!!t.spare&&!buf[t.id];
-TR.forEach(t=>{if(t.id!=='click'&&t.id!==REST&&saved.rest?.includes?.(t.id))inRest[t.id]=true});
-const ctl=id=>inRest[id]?REST:id;
+const ROWS=Guitars.rows(REST==='other'?TR:[...TR.filter(t=>t.id!=='click'),{id:'rest',name:'Everything else',sub:'the parts you turned off',c:'--oth',def:80},...TR.filter(t=>t.id==='click')]);
+// one guitar or two on this song, and which name is whose (guitars.js); the names as the song came
+const CAME=TR.map(t=>({id:t.id,name:t.name})),GUITAR=v=>Guitars.setup(TR,SONG.one_guitar,v);
+let GSET=GUITAR(null),GKEPT=null;
+const inRest={},empty=t=>!!t.spare&&!buf[t.id],unused=t=>empty(t)||Guitars.gone(t.id,GSET);
+ROWS.forEach(t=>{if(t.id!=='click'&&t.id!==REST&&saved.rest?.includes?.(t.id))inRest[t.id]=true});
+const ctl=id=>{const k=Guitars.row(id,GSET);return inRest[k]?REST:k};
 const vol={},mute={},buf={};
 ROWS.forEach(t=>{vol[t.id]=saved.vol?.[t.id]??t.def;mute[t.id]=!!saved.mute?.[t.id]});
 // a look (none is needed) can draw a view its own way; S is what it may read
 const LOOK=window.LOOK||{};
-const S={song:SONG,rows:ROWS,tracks:()=>LANES,pos:()=>pos(),dur:()=>dur,env:id=>env(id),buf:id=>buf[id],level:id=>audible(id)?vol[ctl(id)]:0,audible:id=>audible(id),shown:id=>!$('trk-'+id).hidden,
+const S={song:SONG,rows:ROWS,row:id=>ctl(id),tracks:()=>LANES,pos:()=>pos(),dur:()=>dur,env:id=>env(id),buf:id=>buf[id],level:id=>audible(id)?vol[ctl(id)]:0,audible:id=>audible(id),shown:id=>!$('trk-'+id).hidden,
  loop:()=>loopOn()?[A,B]:null,parts:()=>PARTS.length?SP.labels(PARTS).map((n,i)=>[...SP.span(PARTS,i,end()),n]):[],chords:()=>CH.chords||[],bars:()=>bars_(),named:n=>named(n),noteName:m=>noteName(m),
  notes:()=>NOTES,found:()=>FOUNDNOTES,renote:()=>{renote();draw()},cleaned:n=>Fixes.notes(n,FIXES),hear:(t,m)=>hear(t,m),beats:()=>BEATS,playing:()=>playing,semis:()=>semis,home:()=>HOME,seen:()=>SEEN,spot:f=>{SPOT=f},heard:()=>HEARD&&performance.now()<HEARD.until?HEARD:null,
  end:()=>end(),rate:()=>rate,capo:()=>capo,perBar:()=>PB,lines:()=>WL.map((l,i)=>({kind:l.kind,text:l.text,t:AT[i].t})),lineEls:()=>LEL,reworked:()=>reworked(),finds:()=>FINDS.length,sung:()=>WORDS,go:t=>{endTry();calm=0;seek(t)},untry:()=>{if(!trying)return;if(playing)play();endTry()},loopTo:(a,b)=>{A=a;B=b;relooped()}};
@@ -329,10 +338,10 @@ function applyVol(id){
  $('trk-'+id).classList.toggle('muted',!audible(id));
  if(id==='click'){const b=$('clk'),on=audible('click');b.textContent=on?'Click: on':'Click: off';b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
  TR.forEach(t=>{if(gain[t.id]&&ctl(t.id)===id)gain[t.id].gain.setTargetAtTime(off_(t.id)?0:g(v),ctx.currentTime,0.03)});
- foldTxt();const plain=ROWS.every(t=>vol[t.id]===t.def&&!mute[t.id]&&!solo[t.id]);$('levels').disabled=plain;$('full').disabled=plain&&!PICK_.some(t=>inRest[t.id]&&!unused(t));
+ foldTxt();const plain=ROWS.every(t=>unused(t)||vol[t.id]===t.def&&!mute[t.id]&&!solo[t.id]);$('levels').disabled=plain;$('full').disabled=plain&&!PICK_.some(t=>inRest[t.id]&&!unused(t));
 }
 // which parts have their own slider
-const PICK_=TR.filter(t=>t.id!=='click'&&t.id!==REST);
+const PICK_=ROWS.filter(t=>t.id!=='click'&&t.id!==REST);
 // the last track goes by what is in it: its own name alone, or "Everything else" and a list
 function nameRest(some){
  const own=ROWS.find(t=>t.id===REST),name=some?'Everything else':own.name;
@@ -351,21 +360,23 @@ function foldTxt(){
  saveTxt();
  $('moreTxt').textContent=$('extras').hidden?[rate<1?Math.round(rate*100)+'% speed':'',semis?'Key '+KC.said(semis).toLowerCase():'',loopOn()?`Loop ${fmt(A)} to ${fmt(B)}`:'',audible('click')?'Click on':''].filter(Boolean).join(', '):'';
 }
+// the tracks saved one by one; one guitar is one file
+const apart=()=>Guitars.files(TR.filter(t=>buf[t.id]),GSET);
 // what the two ways to save would hold right now
 function inMix(){
- const here=TR.filter(t=>t.id!=='click'&&!unused(t)),said=on=>here.filter(t=>audible(t.id)===on).map(t=>Export.plain(t.name)+(/_clean$/.test(t.id)?' ('+t.sub+')':''));
+ const here=ROWS.filter(t=>t.id!=='click'&&t.id!=='rest'&&!unused(t)),said=on=>here.filter(t=>audible(t.id)===on).map(t=>Export.plain(t.name)+(/_clean$/.test(t.id)?' ('+t.sub+')':''));
  return{on:said(true),off:said(false),rate,key:semis?KC.said(semis).toLowerCase():''};
 }
 function saveTxt(){
  const m=inMix();$('xMix').textContent='One file, as the faders are now. '+Export.says(m)+(m.on.length&&audible('click')?' The click is on.':'');
- $('xAll').textContent='A zip with one file for each part'+(TR.some(t=>t.id==='click')?' and the click':'')+', your moves included, all lined up. At the recorded speed and key, whatever is set here.'+(dur?' About '+Export.size(TR.filter(t=>buf[t.id]).length,dur,ctx.sampleRate)+'.':'');
+ $('xAll').textContent='A zip with one file for each part'+(TR.some(t=>t.id==='click')?' and the click':'')+', your moves included, all lined up. At the recorded speed and key, whatever is set here.'+(dur?' About '+Export.size(apart().length,dur,ctx.sampleRate)+'.':'');
  $('keepMix').disabled=saving||!dur||!TR.some(t=>buf[t.id]&&audible(t.id));$('keepAll').disabled=saving||!dur;
  $('xSmall').setAttribute('aria-pressed',!FULL);$('xFull').setAttribute('aria-pressed',FULL);$('xSmall').disabled=$('xFull').disabled=saving;
  if(!FULL){$('xSay').textContent='One channel, from the small copies on this device. Works with no internet.';return}
  const ids=TR.filter(t=>!t.spare).map(t=>t.id),n=FullMix.wanted(ids.map(id=>({id})),ids,FIXES,fader).filter(f=>f.id!=='click').length;
  if(THEREFULL===false){$('xSay').textContent='This song has no full-quality tracks in your Google Drive yet. Choose Practice quality.';$('keepMix').disabled=$('keepAll').disabled=true;return}
  $('xSay').textContent='Stereo, as good as the recording you added. The tracks are fetched from your Google Drive each time'+(n&&dur?`, about ${Math.max(10,Math.round(n*dur/60*2.5/10)*10)} MB for this mix`:'')+', so Wi-Fi is best.'+(THEREFULL?'':' Not every song has them yet.');
- if(LAPTOP.matches)$('xAll').textContent='A zip with one stereo file for each part'+(TR.some(t=>t.id==='click')?' and the click':'')+', your moves included, all lined up. At the recorded speed and key, whatever is set here.'+(dur?' About '+Export.size(TR.filter(t=>buf[t.id]).length*2,dur,44100)+'.':'');
+ if(LAPTOP.matches)$('xAll').textContent='A zip with one stereo file for each part'+(TR.some(t=>t.id==='click')?' and the click':'')+', your moves included, all lined up. At the recorded speed and key, whatever is set here.'+(dur?' About '+Export.size(apart().length*2,dur,44100)+'.':'');
  else{$('keepAll').disabled=true;$('xAll').textContent='At full quality this is for the laptop: the file is too big for a phone or tablet to make. Here, choose Practice quality for it.'}
 }
 let FULL=false,THEREFULL=null;const LAPTOP=matchMedia('(hover:hover) and (pointer:fine)'),fader=id=>audible(id)?g(vol[ctl(id)]):0;
@@ -397,6 +408,27 @@ const level=()=>{endTry();ROWS.forEach(t=>{vol[t.id]=t.def;mute[t.id]=solo[t.id]
 $('levels').addEventListener('click',()=>{level();ROWS.forEach(t=>applyVol(t.id));save();draw()});
 // the same, with every part back on its own fader
 $('full').addEventListener('click',()=>{level();PICK_.forEach(t=>{inRest[t.id]=false});showParts();save();draw()});
+// the name of a track, everywhere it stands
+function called(t){
+ $('n-'+t.id).firstElementChild.textContent=t.name;$('p-'+t.id).textContent=t.name;
+ $('v-'+t.id).setAttribute('aria-label',t.name+' volume');$('s-'+t.id).setAttribute('aria-label','Solo '+t.name);$('m-'+t.id).setAttribute('aria-label','Mute '+t.name);
+}
+// what he chose, put on the page: which rows there are, and the names
+function guitars(v){
+ const was=GSET.one;GSET=GUITAR(v);if(!GSET.both)return;
+ TR.forEach(t=>{if(Guitars.PAIR.includes(t.id)){t.name=Guitars.name(t.id,CAME,GSET);called(t)}});
+ if(was!==GSET.one)[...Guitars.PAIR,Guitars.ROW].forEach(k=>{solo[k]=false});
+ $('gOne').setAttribute('aria-pressed',GSET.one);$('gTwo').setAttribute('aria-pressed',!GSET.one);$('gSwap').hidden=GSET.one;
+}
+const pickGuitars=v=>{if(!GKEPT.ready())return;const now={one:GSET.one,swapped:GSET.swapped,...v};if(now.one===GSET.one&&now.swapped===GSET.swapped)return;endTry();GKEPT.save(now);guitars(now);stillKey='';showParts();save();draw();cleanUI()};
+$('guitars').hidden=!GSET.both;
+if(GSET.both){
+ let up=false;guitars(null);
+ GKEPT=saver({claude:window.claude,field:'guitars',name:'guitar choices',read:Guitars.read,write:v=>v,local:{get:()=>{try{return JSON.parse(localStorage.getItem(KEY+'-guitars'))}catch(e){return null}},set:v=>{try{localStorage.setItem(KEY+'-guitars',JSON.stringify(v))}catch(e){}}},
+  show:v=>{if(up)endTry();guitars(v);if(up){stillKey='';showParts();draw();cleanUI()}},say:t=>{$('gSay').textContent=t}});
+ up=true;
+ $('gOne').addEventListener('click',()=>pickGuitars({one:true}));$('gTwo').addEventListener('click',()=>pickGuitars({one:false}));$('gSwap').addEventListener('click',()=>pickGuitars({swapped:!GSET.swapped}));
+}
 showParts();LOOK.begin?.(S);
 
 // audio
@@ -721,11 +753,10 @@ function retune(){
  for(const t of spare){
   const f=FIXES.find(f=>f.to===t.id);
   if(!f){if(buf[t.id]){delete buf[t.id];gain[t.id].disconnect();delete gain[t.id]}solo[t.id]=false;continue}
-  t.name=f.name||'New track';$('n-'+t.id).firstElementChild.textContent=$('p-'+t.id).textContent=t.name;
-  $('v-'+t.id).setAttribute('aria-label',t.name+' volume');$('s-'+t.id).setAttribute('aria-label','Solo '+t.name);$('m-'+t.id).setAttribute('aria-label','Mute '+t.name);
+  t.name=f.name||'New track';called(t);
  }
  renote();
- LANES=TR.filter(t=>t.id!=='click'&&!unused(t));for(const k in ENV)delete ENV[k];stillKey='';
+ LANES=TR.filter(t=>t.id!=='click'&&!empty(t));for(const k in ENV)delete ENV[k];stillKey='';
  showParts();if(playing)start(pos());draw();
 }
 function setFixes(l){if(!FIXKEPT||!FIXKEPT.ready())return;endTry();FIXES=l;FIXKEPT.save(l.length?l:null);retune();cleanUI()}
@@ -918,12 +949,12 @@ async function mixFile(){
 }
 // every part by itself, his moves included, one after another so a phone never holds them all twice
 async function trackFiles(say){
- const all=TR.filter(t=>buf[t.id]),names=Export.names(all.map(t=>({id:t.id,name:t.name,sub:t.sub}))),z=Export.zip(new Date()),moves=FIXES,breath=()=>new Promise(r=>setTimeout(r)),inside=Export.plain(SONG.title)||'Song';
+ const all=apart(),names=Export.names(all),z=Export.zip(new Date()),moves=FIXES,breath=()=>new Promise(r=>setTimeout(r)),inside=Export.plain(SONG.title)||'Song';
  for(const [i,t] of all.entries()){
   say(`Making the files: ${i+1} of ${all.length}.`);await breath();
   if(FIXES!==moves)throw new Error('a move was changed while the files were being made. Try again.');
-  const one=buf[t.id].getChannelData(0).subarray(0,Math.floor(dur*buf[t.id].sampleRate));
-  const file=wavFile([one],buf[t.id].sampleRate,true);await breath();z.add(inside+'/'+names[i],file);
+  const hz=buf[t.ids[0]].sampleRate,one=Guitars.sum(t.ids.map(k=>buf[k].getChannelData(0))).subarray(0,Math.floor(dur*hz));
+  const file=wavFile([one],hz,true);await breath();z.add(inside+'/'+names[i],file);
  }
  return new Blob(z.done(),{type:'application/zip'});
 }
@@ -946,11 +977,11 @@ async function fullMixFile(say){
  const chans=[0,1].map(i=>all.getChannelData(i));FullMix.fit(chans);return wavFile(chans,src.rate,true);
 }
 async function fullTrackFiles(say){
- const all=TR.filter(t=>buf[t.id]),names=Export.names(all.map(t=>({id:t.id,name:t.name,sub:t.sub}))),z=Export.zip(new Date()),inside=Export.plain(SONG.title)||'Song',kept=new Map();say('Looking in your Google Drive.');
- const src=await fullSource(),one=FullMix.together(src.files);let n=0;
+ const all=apart(),names=Export.names(all),z=Export.zip(new Date()),inside=Export.plain(SONG.title)||'Song',kept=new Map();say('Looking in your Google Drive.');
+ const src=await fullSource(),one=FullMix.together(src.files,all.map(t=>t.ids));let n=0;
  for(const f of src.files){say(`Fetching track ${++n} of ${src.files.length}. Keep this page open.`);kept.set(f.id,await src.get(f))}
  for(const [i,t] of all.entries()){
-  say(`Making the files: ${i+1} of ${all.length}.`);const got=await FullMix.mix({...src,get:async f=>kept.get(f.id).slice(0),gain:k=>k===t.id?one:0});if(got)z.add(inside+'/'+names[i],wavFile(got,src.rate,true));
+  say(`Making the files: ${i+1} of ${all.length}.`);const got=await FullMix.mix({...src,get:async f=>kept.get(f.id).slice(0),gain:k=>t.ids.includes(k)?one:0});if(got)z.add(inside+'/'+names[i],wavFile(got,src.rate,true));
  }
  return new Blob(z.done(),{type:'application/zip'});
 }
