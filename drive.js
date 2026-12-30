@@ -3,7 +3,7 @@
 'use strict';
 function Drive({fetch, pass, put}) {
   const FOLDER = 'application/vnd.google-apps.folder', API = 'https://www.googleapis.com/drive/v3/files', UP = 'https://www.googleapis.com/upload/drive/v3/files';
-  const EDITS = 'Split Player edits ', JSONS = {'Content-Type': 'application/json'};
+  const EDITS = 'Split Player edits ', SETS = 'Split Player setlists.json', JSONS = {'Content-Type': 'application/json'};
   async function ask(url, how = {}) {
     const r = await fetch(url, {...how, headers: {...how.headers, Authorization: 'Bearer ' + pass}});
     if (r.ok) return r;
@@ -37,6 +37,13 @@ function Drive({fetch, pass, put}) {
   async function sound(parent, name, file, say) {                // Google's way for a big file: ask for an address, then send the bytes there
     const type = file.type || 'application/octet-stream', r = await ask(UP + '?uploadType=resumable', {method: 'POST', headers: {...JSONS, 'X-Upload-Content-Type': type, 'X-Upload-Content-Length': String(file.bytes.byteLength)}, body: JSON.stringify({name, parents: [parent]})});
     const to = r.headers.get('location') || `${UP}?uploadType=resumable&upload_id=${r.headers.get('x-guploader-uploadid')}`; await put(to, file.bytes, type, say);
+  }
+  // over the file it has, or a new one beside the songs; at the top of Drive if that folder will not take it
+  async function keep(name, id, data) {
+    const text = JSON.stringify(data); if (id) return void await ask(`${UP}/${id}?uploadType=media`, {method: 'PATCH', headers: JSONS, body: text});
+    const make = parents => write(name, text, parents);
+    const [home] = await homes(); if (!home) return void await make({});
+    try { await make({parents: [home.id]}); } catch (e) { if (e.full || e.status !== 403 && e.status !== 404) throw e; await make({}); }
   }
   const wish = q => JSON.stringify({format: 1, title: q.title.trim(), artist: q.artist.trim(), at: q.at, try: q.try, file: q.file});
   return {
@@ -75,13 +82,10 @@ function Drive({fetch, pass, put}) {
       const name = /^Split Player edits ([a-z0-9][a-z0-9-]*)\.json$/;
       return (await list(`name contains '${EDITS.trim()}'`)).filter(f => name.test(f.name)).map(f => ({slug: name.exec(f.name)[1], id: f.id, read: async () => (await media(f.id)).text()}));
     },
-    // over the file it has, or a new one beside the songs; at the top of Drive if that folder will not take it
-    async save(slug, id, data) {
-      const text = JSON.stringify(data); if (id) return void await ask(`${UP}/${id}?uploadType=media`, {method: 'PATCH', headers: JSONS, body: text});
-      const make = parents => write(EDITS + slug + '.json', text, parents);
-      const [home] = await homes(); if (!home) return void await make({});
-      try { await make({parents: [home.id]}); } catch (e) { if (e.full || e.status !== 403 && e.status !== 404) throw e; await make({}); }
-    },
+    save: (slug, id, data) => keep(EDITS + slug + '.json', id, data),
+    // his setlists, all in one file (setlists.js)
+    async setlists() { return (await list(`name='${SETS}'`)).map(f => ({id: f.id, read: async () => (await media(f.id)).text()})); },
+    saveSetlists: (id, data) => keep(SETS, id, data),
   };
 }
 if (typeof module !== 'undefined') module.exports = Drive;

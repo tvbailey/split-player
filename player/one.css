@@ -40,6 +40,7 @@ html.one{
   & #oTop{display:flex;align-items:center;gap:8px}
   & #oTop h1{font:400 23px/1.15 var(--face);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
   & #oWhere{flex:1 0 auto;max-width:62%;display:flex;color:var(--dim);font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums} & #oWhere span{overflow:hidden;text-overflow:ellipsis} & #oWhere b{font-weight:500;flex:none;white-space:pre}
+  & #oSet{display:flex;align-items:center;gap:7px;max-width:100%;padding:0;font:inherit} & #oSet span{overflow:hidden;text-overflow:ellipsis} & #oSet i{flex:none;width:9px;height:9px;margin:-5px 3px 0 0;border:solid var(--dim);border-width:0 2px 2px 0;rotate:45deg}
   & #oMenu{margin:0 -6px 0 auto} & #oHome{flex:none;width:44px;margin:0 -10px 0 -14px;padding:0 0 4px;font-size:32px;line-height:1} @media(max-width:480px){& #oHome+h1{font-size:21px}}
 
   /* the song, end to end */
@@ -163,6 +164,9 @@ html.one{
   & .sheet button:not(.shut,.opener){background:var(--glass2)} & .sheet button:is(.on,[aria-pressed=true]){background:var(--ink)!important;color:var(--bg)} & .sheet #clk.on{color:var(--bg)} & .sheet button:disabled{opacity:.45;color:inherit}
   & :is(#xHow,#gHow){display:grid;grid-template-columns:1fr 1fr;gap:4px} & #xHow[hidden]{display:none} & #export #xHow button{text-align:center;padding:0 6px}
   & .item,& #climb,& #export button{width:100%;min-height:48px;margin:0} & #s-menu .item,& #export button{text-align:left;padding:0 16px} & #export p{margin:6px 16px 18px;color:var(--dim);font-size:14px} & #export #sSay{color:var(--ink);margin-bottom:0}
+  /* his setlists */
+  & #oSongs{list-style:none;margin:0;padding:0} & :is(#oSongs,#oSets){display:grid;gap:4px} & :is(#oSongs,#oSets) .item{display:flex;align-items:center;gap:12px;text-align:left;padding:6px 14px} & :is(#oSongs,#oSets) .item span{flex:1;overflow-wrap:anywhere} & #oSongs .item b{flex:none;min-width:20px;text-align:center;font:400 18px/1 var(--face)} & :is(#oSongs,#oSets) small{flex:none;font-size:14px;opacity:.8;font-variant-numeric:tabular-nums}
+  & #oNew{display:flex;gap:6px} & #oNew input{flex:1;min-width:0;min-height:48px;padding:6px 14px;border:1px solid var(--dim);border-radius:12px;background:var(--well);color:var(--ink);font:500 16px var(--body)}
   & .speed{display:grid;grid-template-columns:1fr 52px 124px 52px;gap:4px;margin:0} & .speed span{width:auto;font-size:16px;color:inherit} & .speed button{border-radius:12px!important;min-height:48px;min-width:0!important;padding:0 4px;font-size:17px}
   & .three{max-width:none;gap:4px} & #s-tune .transport{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:4px} & #loopTxt{margin:0} & #loopTxt,& .note{color:var(--dim);font-size:14px} & .note{margin:4px 0 0;max-width:none}
   & :is(#editor,#pEdit){background:none;border:0;padding:0;margin:0;max-width:none} & :is(#editor,#pEdit) button{background:var(--glass2);font-size:15px} & :is(#editor,#pEdit) button[aria-pressed=true]{background:var(--ink);color:var(--bg)} & :is(#eName,#pName){background:var(--well)} & .which b{color:var(--ink);font-family:var(--face);font-weight:400} & :is(#eSay,#pSay):empty{min-height:0;margin:0}

@@ -17,7 +17,7 @@
 <div class="wrap">
 <header><h1>Split Player</h1><div id="skin" role="group" aria-label="Dark or light"><button id="dark">Dark</button><button id="light">Light</button></div></header>
 <main>
-<div class="do"><button id="get" disabled>Sync with Drive</button><button id="add" disabled>Add a song</button><button id="put" hidden>Install the app</button></div>
+<div class="do" id="bar"><button id="get" disabled>Sync with Drive</button><button id="add" disabled>Add a song</button><button id="put" hidden>Install the app</button></div>
 <p id="wait" hidden></p>
 <input type="file" id="file" accept="audio/*,.mp3,.m4a,.wav,.flac" hidden>
 <form id="new" hidden>
@@ -29,19 +29,27 @@
 <p id="say" role="status"></p>
 <p id="with" hidden></p>
 <ul id="asked"></ul>
+<div id="shelf">
+<nav id="lists" aria-label="Setlists" hidden><div id="names"></div><button id="make" aria-label="New setlist"><span>+</span><span> New setlist</span></button></nav>
+<div>
+<section id="set"></section>
 <p id="empty" hidden>No songs on this device yet. Your songs are in your Google Drive.</p>
 <button id="all" hidden></button>
 <ul id="found"></ul>
 <ul id="songs"></ul>
 <button id="drop" hidden>Remove songs</button>
+</div>
+</div>
 </main>
 </div>
 <script src="config.js"></script>
 <script src="signin.js"></script>
 <script src="store.js"></script>
+<script src="setlists.js"></script>
 <script src="drive.js"></script>
 <script src="add.js"></script>
 <script src="sync.js"></script>
+<script src="lists.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

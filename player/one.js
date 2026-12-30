@@ -233,10 +233,10 @@ else (() => {
       el('div', 'oShade', {hidden: true, onclick: () => shut(true)}),
       sheet('tune', 'Speed, key and loop', $('speed'), $('key'), $('fret'), $('noslow'), $('setA').parentNode, $('loopTxt'), $('climb'), $('clk').parentNode,
         el('button', 'oOrig', {className: 'item', textContent: 'Speed and key as recorded', onclick: () => { if (S.semis()) $('kNow').click(); if (S.rate() < 1) $('rate').click(); }})),
-      sheet('menu', 'More', words('Change a chord', 'chord'), words('Edit sections', 'parts'), words('Clean up the separation', 'clean'), words('Export', 'save'),
+      sheet('menu', 'More', words('Change a chord', 'chord'), words('Edit sections', 'parts'), words('Clean up the separation', 'clean'), words('Export', 'save'), ...(SETS ? [words('Add to a setlist', 'sets')] : []),
         el('div', 'oSkin', {role: 'group', 'aria-label': 'The page'}, el('button', 'oDark', {textContent: 'Dark', onclick: () => skin(false)}), el('button', 'oLight', {textContent: 'Light', onclick: () => skin(true)})),
         el('div', 'oColor', {role: 'group', 'aria-label': 'This song\'s color'}, el('span', '', {textContent: 'This song\'s color'}), ...GROUNDS.map(([name, c], i) => { const b = el('button', '', {title: name, 'aria-label': name, onclick: () => { if (hues?.save(i)) { hue = i; painted(); } }}); b.style.setProperty('--sw', c); return b; })), el('p', 'oKept', {role: 'status'}), $('note')),
-      sheet('chord', 'Change a chord', $('editor')), sheet('parts', 'Edit sections', $('pEdit')), sheet('clean', 'Clean up the separation', clean), sheet('save', 'Export', $('export')),
+      sheet('chord', 'Change a chord', $('editor')), sheet('parts', 'Edit sections', $('pEdit')), sheet('clean', 'Clean up the separation', clean), sheet('save', 'Export', $('export')), ...(SETS ? [sheet('set', 'Setlist', el('ol', 'oSongs')), sheet('sets', 'Add to a setlist', el('div', 'oSets'), el('form', 'oNew', {onsubmit: newSet}, el('input', 'oName', {type: 'text', maxLength: 60, autocomplete: 'off', placeholder: 'A new setlist', 'aria-label': 'Name of a new setlist'}), el('button', '', {type: 'submit', textContent: 'Make it'})))] : []),
       el('nav', 'oViews', {'aria-label': 'What the middle shows'}, ...VIEWS.map(k => el('button', 'v-to-' + k, {textContent: cap(k), onclick: () => show(k)}))),
       el('div', 'oGo', {role: 'group', 'aria-label': 'Play'}, $('top'), $('back'), $('play'), $('fwd'), el('button', 'oLoop', {textContent: 'Loop', 'aria-pressed': 'false', onclick: loop})),
       el('p', 'oKeys', {'aria-hidden': 'true'}, ...[['Space', 'play'], ['\u2190 \u2192', '5 s'], ['L', 'loop']].map(([k, t]) => el('span', '', {}, el('b', '', {textContent: k}), t)))));
@@ -252,12 +252,28 @@ else (() => {
     strip(); panes(); painted();
   }
 
+  // ---- his setlists, in the app only (inapp.js): the one this song was opened from, behind the title, and the ones this song is in
+  const SETS = window.INAPP && window.INAPP.setlists, about = () => ({title: S.song.title, seconds: dur});
+  function titled() {
+    if (!SETS || !SETS.now()) return; const h = document.querySelector('#oTop h1');
+    h.replaceChildren(el('button', 'oSet', {title: 'The setlist ' + SETS.now().name, 'aria-haspopup': 'dialog', onclick: () => open('set')}, el('span', '', {}, S.song.title), el('i', '', {'aria-hidden': 'true'})));
+  }
+  async function songs_() {
+    const l = SETS.now(); if (!l) return shut(true); $('s-set').querySelector('h2').textContent = l.name; $('s-set').setAttribute('aria-label', 'The setlist ' + l.name);
+    const here = await SETS.here(l.songs.map(s => s.slug));
+    $('oSongs').replaceChildren(...l.songs.map((s, i) => { const at = s.slug === S.song.slug, there = at || here.includes(s.slug), b = el('button', '', {className: at ? 'item on' : 'item', disabled: !there, onclick: () => at ? shut(true) : SETS.go(s.slug)}, el('b', '', {}, String(i + 1)), el('span', '', {}, at ? S.song.title : s.title), el('small', '', {}, there ? s.seconds ? clock(s.seconds) : '' : 'not on this device')); if (at) b.setAttribute('aria-current', 'true'); return el('li', '', {}, b); }));
+    const on = $('oSongs').querySelector('.on'); if (on) on.scrollIntoView({block: 'center'});
+  }
+  function sets_() { $('oSets').replaceChildren(...SETS.all().map(l => el('button', '', {className: 'item', 'aria-pressed': String(l.has), onclick: () => { SETS.tick(l.id, !l.has, about()); sets_(); }}, el('span', '', {}, l.name), el('small', '', {}, l.has ? '\u2713' : '')))); }
+  function newSet(e) { e.preventDefault(); const box = $('oName'); if (SETS.make(box.value, about())) { box.value = ''; box.blur(); sets_(); } else box.focus(); }
+
   // ---- panels: over the middle only, so the strip, the chord and Play stay in reach
   let shown = null, from = null;
   function open(k) {
     if (shown) shut(false); else from = document.activeElement;
     shown = k; $('oShade').hidden = $('s-' + k).hidden = false; $('s-' + k).scrollTop = 0;
     if (k === 'menu') { const [chord, sect, , out] = document.querySelectorAll('#s-menu .item'); chord.hidden = $('edit').hidden; sect.hidden = $('parts').hidden; out.hidden = $('keepMix').hidden; }
+    if (k === 'set') songs_(); if (k === 'sets') sets_();
     if (k === 'save') S.untry();                                             // a stretch being tried out is not the mix he has set
     if (k === 'chord' && $('editor').hidden) $('edit').click();              // the page opens its editor at the chord playing now
     if (k === 'parts' && $('pEdit').hidden) $('pOpen').click();
@@ -807,7 +823,7 @@ else (() => {
     o.style.setProperty('--c', `var(${t.c})`); o.classList.toggle('muted', quiet(t.id)); $('tName').textContent = name(t.id); $('tPic').setAttribute('aria-label', 'Where ' + name(t.id) + ' sounds'); $('tSolo').setAttribute('aria-pressed', $('s-' + t.id).getAttribute('aria-pressed'));
   }
   L.begin = s => {
-    S = s; lay(); songColor(); painted();
+    S = s; lay(); titled(); songColor(); painted();
     for (const t of S.rows) {
       const row = $('trk-' + t.id), input = $('v-' + t.id), mark = el('i', '', {className: 'mark'}), lev = el('div', '', {className: 'lev'}, el('u'), el('i', '', {className: 'sound'}), mark, $('n-' + t.id), $('o-' + t.id), input);
       row.prepend(lev); marks.push(mark); slide(lev, input);

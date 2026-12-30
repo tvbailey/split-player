@@ -26,19 +26,20 @@
   }
 
   let here = [], drive = null, busy = false, works = false, removing = false, offers = [], asked = [], picked = null, turn = 0, drawn = '';
-  const names = list => { const n = list.map(s => (here.find(h => h.slug === s) || {card: {title: 'a song that is not on this device'}}).card.title); return n.length < 2 ? n.join('') : n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1]; };
-  function waits() { const w = Sync.waiting(localStorage); $('wait').hidden = !w.length; $('wait').textContent = w.length ? `Your changes to ${names(w)} are only on this device so far. Tap "Sync with Drive" to keep them in your Drive.` : ''; }
+  const line_ = n => n.length < 2 ? n.join('') : n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1], names = list => line_(list.map(s => (here.find(h => h.slug === s) || {card: {title: 'a song that is not on this device'}}).card.title));
+  function waits() { const w = Sync.waiting(localStorage), what = [w.length && names(w), Setlists.waiting(localStorage) && 'your setlists'].filter(Boolean).join(', and to '); $('wait').hidden = !what; $('wait').textContent = what ? `Your changes to ${what} are only on this device so far. Tap "Sync with Drive" to keep them in your Drive.` : ''; }
+  const page = ListsPage({here: () => here, tag, clock, changed: () => { waits(); if (!busy) say(''); }, done: () => quietly()});
   async function show() {
     here = await Store.held({caches, base: BASE});
     // the edits that came with each song: put in every time, since the newest wins and a first try can be cut short
     for (const s of here) try { const r = await Store.serve({caches, base: BASE, slug: s.slug, file: 'edits.json'}); if (r) Store.seed(await r.json(), localStorage, s.slug); } catch (e) {}
-    if (!here.length) removing = false;
+    if (!here.length) removing = false; Setlists.renew(localStorage, here);
     $('songs').replaceChildren(...here.map(s => {
       const [li, c] = card(s.card, removing ? 'div' : 'a'); if (s.card.lanes && s.card.lanes.length) c.append(picture(s.card.lanes));
       if (removing) { const b = tag('button', 'Remove from this device'); b.onclick = () => remove(s); c.append(b); } else c.href = `song/${s.slug}/`;
       return li;
     }));
-    $('empty').hidden = here.length > 0; $('drop').hidden = !here.length; $('drop').textContent = removing ? 'Done' : 'Remove songs'; waits();
+    $('empty').hidden = here.length > 0; $('drop').hidden = !here.length; $('drop').textContent = removing ? 'Done' : 'Remove songs'; waits(); if (!page.busy()) page.draw();
   }
   async function remove(s) {
     if (busy) return; busy = true;
@@ -53,23 +54,30 @@
   const mb = p => Math.round(p.files.reduce((n, f) => n + f.size, 0) / 1e6);
   const KINDS = {chords: 'chords', sections: 'section names', lyrics: 'lyrics', fixes: 'moves', notes: 'note changes', words: 'words moved on the page', color: 'color', guitars: 'guitar choices'};
   // his changes, both ways; gives what there is to say about it
-  async function changes() {
-    const r = await Sync.run({storage: localStorage, drive, slugs: here.map(s => s.slug)}); waits();
+  const why = e => e instanceof TypeError ? 'Google Drive could not be reached' : e.message;
+  async function changes(quiet) {
+    const [r, l] = await Promise.all([Sync.run({storage: localStorage, drive, slugs: here.map(s => s.slug)}), Setlists.sync({storage: localStorage, drive}).catch(e => { if (e.again) throw e; return {sent: [], got: [], gone: [], clash: [], trouble: e}; })]); waits(); if (!page.busy()) page.draw();
+    const lists = n => (n.length > 1 ? 'setlists ' : 'setlist ') + line_(n);
     return [r.sent.length && `Your changes to ${names(r.sent)} are in your Drive.`, r.got.length && `Newer changes to ${names(r.got)} came from your Drive.`,
       ...r.clash.map(c => `The ${KINDS[c.field]} for ${names([c.slug])} changed on two devices. The newest is used, and the other is kept in your Drive.`),
-      r.bad.length && `Your saved changes to ${names(r.bad)} could not be read in your Drive, so that file was left alone.`].filter(Boolean);
+      r.bad.length && `Your saved changes to ${names(r.bad)} could not be read in your Drive, so that file was left alone.`,
+      l.sent.length && `Your ${lists(l.sent)} ${l.sent.length > 1 ? 'are' : 'is'} in your Drive.`, l.got.length && `Newer ${lists(l.got)} came from your Drive.`,
+      l.gone.length && `Your ${lists(l.gone)} ${l.gone.length > 1 ? 'were' : 'was'} deleted on another device.`, l.trouble && !quiet && `Your setlists could not be synced (${why(l.trouble)}). They are safe on this device.`,
+      ...l.clash.map(c => c.back ? `The setlist ${c.name} was deleted on one device and changed later on another, so it is back.` : c.gone ? `The setlist ${c.name} was changed on one device and deleted later on another, so it is gone. What it held is kept in your Drive.`
+        : `The setlist ${c.name} changed on two devices. The newest is used, with any songs the other one added.`),
+      l.bad && 'Your setlists could not be read in your Drive, so that file was left alone.'].filter(Boolean);
   }
   // the same, where trouble with it must not hide or stop the rest
-  const gently = async () => { try { return await changes(); } catch (e) { if (e.again) throw e; waits(); return [`Your changes could not be synced (${e instanceof TypeError ? 'Google Drive could not be reached' : e.message}). They are safe on this device.`]; } };
+  const gently = async () => { try { return await changes(); } catch (e) { if (e.again) throw e; waits(); return [`Your changes could not be synced (${why(e)}). They are safe on this device.`]; } };
   const all = () => { $('all').hidden = offers.length < 2; $('all').textContent = `Get all ${offers.length} songs · ${offers.reduce((n, o) => n + mb(o.song.pack), 0)} MB`; };
   async function look() {
     offers = []; $('found').replaceChildren(); all();
     const songs = await drive.songs(), fresh = songs.filter(s => !here.some(h => h.slug === s.pack.slug && h.made === s.pack.made));
     offers = fresh.map(song => {
       const old = here.some(h => h.slug === song.pack.slug), [li, c] = card(song.pack.card, 'div', `${old ? 'A newer copy is in your Drive' : 'In your Drive'} · ${mb(song.pack)} MB`), button = tag('button', old ? 'Get the newer copy' : 'Get this song');
-      const o = {song, li, button}; button.onclick = () => fetchSongs([o]); c.append(button); return o;
+      li.dataset.slug = song.pack.slug; const o = {song, li, button}; button.onclick = () => fetchSongs([o]); c.append(button); return o;
     });
-    $('found').replaceChildren(...offers.map(o => o.li)); all();
+    $('found').replaceChildren(...offers.map(o => o.li)); all(); if (!page.busy()) page.draw();
     return fresh.length ? '' : songs.length ? 'Every song in your Drive is on this device.' : 'There are no songs in your Drive yet.';
   }
   const off = on => { busy = on; if (on) turn++; $('get').disabled = $('add').disabled = on || !works; $('all').disabled = $('drop').disabled = on; document.querySelectorAll('#found button, #songs button, #asked button, #new button, #new input').forEach(x => { x.disabled = on; }); };
@@ -153,11 +161,12 @@
   // while the sign-in lasts, his changes go by themselves when the list comes up. Trouble is not worth a word here: the line about waiting changes stays
   async function quietly() {
     if (busy || !pass.get()) return; off(true); if (!drive) open(pass.get());
-    try { const more = await changes(); if (more.length) say(more.join(' ')); requests(await drive.asked()); } catch (e) { if (e.again) pass.drop(); }
+    try { const more = await changes(true); if (more.length) say(more.join(' ')); requests(await drive.asked()); } catch (e) { if (e.again) pass.drop(); }
     off(false);
   }
-  // back from a song, the browser may show this page as it was left
-  addEventListener('pageshow', e => { if (e.persisted && works) show().then(quietly).catch(wrong); });
+  // back from a song the browser may show this page as it was left; and the list of songs is now the page he is on, not one behind (inapp.js)
+  addEventListener('pageshow', e => { try { sessionStorage.removeItem('split-player-from'); } catch (x) {} if (e.persisted && works) show().then(quietly).catch(wrong); });
+  addEventListener('storage', e => { if (e.key === Setlists.HERE && works && !page.busy()) { waits(); page.draw(); } });
 
   // ---- the service worker answers for the songs, so nothing can open before it is in charge; a newer one takes over
   // when this page is opened, and what it brings shows from the next opening on: nothing is ever reloaded under his finger
