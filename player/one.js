@@ -13,6 +13,9 @@ const One = (() => {
   }
   const at = (all, t) => { let i = all.length ? 0 : -1; while (i + 1 < all.length && all[i + 1][0] <= t + 0.02) i++; return i; };
 
+  // the beat a count-in at t leads to, -1 when there is none; from: the second the click starts at, in a song whose opening has no steady beat
+  const lead = (beats, t, from = 0) => { const k = beats.findIndex(b => b >= t - 0.03); return k >= 0 && beats[k] >= from - 0.001 ? k : -1; };
+
   // the chords to write in one bar: the one sounding as it starts, then each change inside it; half a beat either side of a bar line counts as on it
   function cell(chords, a, b) {
     const near = (b - a) / 8, first = chords.findLast(c => c[0] <= a + near);
@@ -168,7 +171,7 @@ const One = (() => {
     return repeat && !arrow ? 'none' : does;
   }
 
-  return {places, key, ground, bars, at, cell, chart, wordTimes, sheet, voices, drawn, range, coming, kind, label, grab, slid, shape, loudest, keyName, LEAST, BLOCK, fit, when, hand, lens, pinch, keep, ticks, fine, columns};
+  return {places, key, ground, bars, at, lead, cell, chart, wordTimes, sheet, voices, drawn, range, coming, kind, label, grab, slid, shape, loudest, keyName, LEAST, BLOCK, fit, when, hand, lens, pinch, keep, ticks, fine, columns};
 })();
 
 if (typeof module !== 'undefined') module.exports = One;

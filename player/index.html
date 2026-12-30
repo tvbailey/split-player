@@ -242,7 +242,7 @@ h2{font:600 22px/1.2 Fraunces,Georgia,serif;margin:0 0 12px}
 <p id="sSay" role="status"></p>
 </div>
 <div class="tracks" id="tracks"></div>
-<p class="note" id="note">The harmony parts are pulled out of the recording, so a faint ghost of the other singing is still in each one. The clean-tone parts are the same notes played back as a plain tone, easier to pick out but without the words. The lead vocal is approximate and may carry a little of the accompaniment. The click follows the player on the recording, speeding up and slowing down with it, with a higher click on beat 1. When the click is up, Play counts you in first (the Count-in button sets 2 bars, 1 bar or none).</p>
+<p class="note" id="note">The harmony parts are pulled out of the recording, so a faint ghost of the other singing is still in each one. The clean-tone parts are the same notes played back as a plain tone, easier to pick out but without the words. The lead vocal is approximate and may carry a little of the accompaniment. The click follows the player on the recording, speeding up and slowing down with it, with a higher click on beat 1. When the click is up, Play counts you in first (the Count-in button sets 2 bars, 1 bar or none). A song that opens with no steady beat has neither until just before the beat begins.</p>
 </div>
 </section>
 
@@ -471,7 +471,7 @@ async function awake(){
 document.addEventListener('visibilitychange',awake);
 function loopOn(){return A!==null&&B!==null&&B-A>0.3}
 function stopSrc(){src.forEach(s=>{try{s.stop()}catch(e){}});src=[]}
-let BEATS=[],TICK={};
+let BEATS=[],FROM=0,TICK={};      // FROM: the second the click starts at, when the song opens without a steady beat
 function mkTick(f,ms,amp){const n=Math.round(ctx.sampleRate*ms/1000),b=ctx.createBuffer(1,n,ctx.sampleRate),d=b.getChannelData(0);
  for(let i=0;i<n;i++){const s=i/ctx.sampleRate;d[i]=amp*Math.exp(-s/(ms/5000))*Math.min(1,s/0.0008)*(Math.sin(2*Math.PI*f*s)+0.35*Math.sin(2*Math.PI*f*2.01*s))}return b}
 const isDown=k=>(((k-PICK)%PB)+PB)%PB===0;
@@ -481,7 +481,7 @@ function start(at,count){
  off=at;t0=ctx.currentTime+0.06;
  const ticks=[];
  if(count&&CNT>0&&audible('click')&&BEATS.length>2){
-  let k=BEATS.findIndex(b=>b>=at-0.03);
+  const k=One.lead(BEATS,at,FROM);
   if(k>=0&&!(loopOn()&&BEATS[k]>=B)){
    const ib=(BEATS[Math.max(1,k)]-BEATS[Math.max(1,k)-1])/rate,gap=(BEATS[k]-at)/rate,n=CNT*PB;
    t0=ctx.currentTime+0.1+Math.max(0,n*ib-gap);
@@ -521,12 +521,12 @@ function chordUI(t){
  const i=CH.chords[0][0]<1?Math.max(0,lastAt(CH.chords,t)):lastAt(CH.chords,t);
  const now=i>=0?CH.chords[i][1]:CE.NONE,nx=CH.chords[i+1];
  const beat=CH.bars&&CH.bars.length>1?(CH.bars[1]-CH.bars[0])/PB:beatLen();
- const left=nx?Math.max(0,Math.ceil((nx[0]-t)/beat-0.05)):0;
+ const left=!nx?0:t<FROM-0.02?-1:Math.max(0,Math.ceil((nx[0]-t)/beat-0.05));      // -1: no beats to count yet
  const s=lastAt(CH.sections||[],t);
  const key=now+'|'+(nx?nx[1]:'')+'|'+left+'|'+s;if(key===lastShown)return;lastShown=key;
  $('chNow').textContent=named(now);
  $('chNext').textContent=nx?named(nx[1]):'–';
- $('chIn').textContent=nx?(left<=1?'next beat':'in '+left+' beats'):'';
+ $('chIn').textContent=nx&&left>=0?(left<=1?'next beat':'in '+left+' beats'):'';
  $('chSec').textContent=s>=0&&!PARTS.length?CH.sections[s][1]:'';
 }
 // changing a chord by hand (the edits and where they are kept: chords.js)
@@ -966,7 +966,7 @@ $('keepAll').addEventListener('click',()=>keepFile(FULL?fullTrackFiles:trackFile
 // load
 try{
  NOTES=FOUNDNOTES=await getJSON('notes.json')||{};LOOK.foundNotes?.();
- const bj=await getJSON('beats.json');if(bj)BEATS=bj.beats||[];
+ const bj=await getJSON('beats.json');if(bj){BEATS=bj.beats||[];FROM=bj.click_from||0}
  const chj=await getJSON('chords.json');
  if(chj&&chj.chords&&chj.chords.length){CH=chj;FOUND=chj.chords}
  KEPT=saver({claude:window.claude,field:'chords',read:CE.clean,write:CE.pack,local:{get:()=>{try{return JSON.parse(localStorage.getItem(KEY+'-chords'))}catch(e){return null}},set:v=>{try{localStorage.setItem(KEY+'-chords',JSON.stringify(v))}catch(e){}}},
