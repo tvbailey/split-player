@@ -205,6 +205,12 @@ h2{font:600 22px/1.2 Fraunces,Georgia,serif;margin:0 0 12px}
 <button id="clk" aria-pressed="false">Click: off</button>
 <button id="cnt">Count-in: 2 bars</button>
 </div>
+<div id="count" hidden>
+<div id="cHow" role="group" aria-label="Click speed"><span>Click speed</span><button id="cHalf">Half</button><button id="cAs">As found</button><button id="cTwice">Twice</button></div>
+<button id="cBar">Move beat 1</button>
+<p id="cPace"></p>
+<p id="cTold" role="status"></p>
+</div>
 </div>
 <div id="status" role="status">Loading the parts…</div>
 <div id="noslow" class="loop" hidden><span></span></div>
@@ -268,6 +274,7 @@ h2{font:600 22px/1.2 Fraunces,Georgia,serif;margin:0 0 12px}
 <script src="lyrics.js"></script>
 <script src="fixes.js"></script>
 <script src="guitars.js"></script>
+<script src="count.js"></script>
 <script src="keys.js"></script>
 <script src="sections.js"></script>
 <script src="wav.js"></script>
@@ -286,7 +293,7 @@ const SONG=await getJSON('song.json');
 if(!SONG){$('status').textContent='Could not load song.json';return}
 // tracks the clean-up can add, out of sight until one is used
 const click_=SONG.tracks.findIndex(t=>t.id==='click'),spare=Fixes.SPARE.map((id,i)=>({id,name:'New track',sub:'',c:'--sp'+(i+1),def:80,spare:true}));
-const TR=[...SONG.tracks.slice(0,click_<0?undefined:click_),...spare,...(click_<0?[]:SONG.tracks.slice(click_))],PB=SONG.per_bar||4,PICK=SONG.pickup||0;
+const TR=[...SONG.tracks.slice(0,click_<0?undefined:click_),...spare,...(click_<0?[]:SONG.tracks.slice(click_))],PB=SONG.per_bar||4;let PICK=SONG.pickup||0;
 if(SONG.note)$('note').textContent=SONG.note;
 const KEY='harmony-mixer-'+SONG.slug;
 if(window.INAPP){document.title=SONG.title;document.querySelector('h1').textContent=SONG.title}      // in the app one page serves every song
@@ -307,7 +314,7 @@ const LOOK=window.LOOK||{};
 const S={song:SONG,rows:ROWS,row:id=>ctl(id),tracks:()=>LANES,pos:()=>pos(),dur:()=>dur,env:id=>env(id),buf:id=>buf[id],level:id=>audible(id)?vol[ctl(id)]:0,audible:id=>audible(id),shown:id=>!$('trk-'+id).hidden,
  loop:()=>loopOn()?[A,B]:null,parts:()=>PARTS.length?SP.labels(PARTS).map((n,i)=>[...SP.span(PARTS,i,end()),n]):[],chords:()=>CH.chords||[],bars:()=>bars_(),named:n=>named(n),noteName:m=>noteName(m),
  notes:()=>NOTES,found:()=>FOUNDNOTES,renote:()=>{renote();draw()},cleaned:n=>Fixes.notes(n,FIXES),hear:(t,m)=>hear(t,m),beats:()=>BEATS,playing:()=>playing,semis:()=>semis,home:()=>HOME,seen:()=>SEEN,spot:f=>{SPOT=f},heard:()=>HEARD&&performance.now()<HEARD.until?HEARD:null,
- end:()=>end(),rate:()=>rate,capo:()=>capo,perBar:()=>PB,lines:()=>WL.map((l,i)=>({kind:l.kind,text:l.text,t:AT[i].t})),lineEls:()=>LEL,reworked:()=>reworked(),finds:()=>FINDS.length,sung:()=>WORDS,go:t=>{endTry();calm=0;seek(t)},untry:()=>{if(!trying)return;if(playing)play();endTry()},loopTo:(a,b)=>{A=a;B=b;relooped()}};
+ end:()=>end(),rate:()=>rate,capo:()=>capo,perBar:()=>PB,pickup:()=>PICK,lines:()=>WL.map((l,i)=>({kind:l.kind,text:l.text,t:AT[i].t})),lineEls:()=>LEL,reworked:()=>reworked(),finds:()=>FINDS.length,sung:()=>WORDS,go:t=>{endTry();calm=0;seek(t)},untry:()=>{if(!trying)return;if(playing)play();endTry()},loopTo:(a,b)=>{A=a;B=b;relooped()}};
 LOOK.redraw=()=>{stillKey='';ui();draw()};
 let CNT=saved.cnt??2;
 let A=saved.A??null,B=saved.B??null;
@@ -505,8 +512,7 @@ document.addEventListener('visibilitychange',awake);
 function loopOn(){return A!==null&&B!==null&&B-A>0.3}
 function stopSrc(){src.forEach(s=>{try{s.stop()}catch(e){}});src=[]}
 let BEATS=[],FROM=0,TICK={};      // FROM: the second the click starts at, when the song opens without a steady beat
-function mkTick(f,ms,amp){const n=Math.round(ctx.sampleRate*ms/1000),b=ctx.createBuffer(1,n,ctx.sampleRate),d=b.getChannelData(0);
- for(let i=0;i<n;i++){const s=i/ctx.sampleRate;d[i]=amp*Math.exp(-s/(ms/5000))*Math.min(1,s/0.0008)*(Math.sin(2*Math.PI*f*s)+0.35*Math.sin(2*Math.PI*f*2.01*s))}return b}
+const sounding=x=>{const b=ctx.createBuffer(1,x.length,ctx.sampleRate);b.copyToChannel(x,0);return b},mkTick=(f,ms,amp)=>sounding(Count.tick(f,ms,amp,ctx.sampleRate));
 const isDown=k=>(((k-PICK)%PB)+PB)%PB===0;
 function start(at,count){
  stopSrc();if(nextUp){nextUp=null;keeper.port.postMessage({rate,semis,reset:true})}      // the planned step is off: the keeper has to hear that too
@@ -542,6 +548,27 @@ function ui(){
 }
 function at_(p){$('seek').value=p;$('seek').style.setProperty('--p',dur?p/dur:0);$('time').textContent=fmt(p)+' / '+fmt(dur)}
 function tick(){const p=pos();if(trying&&p>trying.end){play();return endTry()}at_(p);climb();chordUI(p);partsUI(p);wordsUI(p);LOOK.meters?.(S,p,true);draw();raf=requestAnimationFrame(tick)}
+// the click at half or twice the speed found (count.js), and everything that counts with it: the count-in, bars, beats to the next chord and sheet music
+let CSET=Count.FOUND,CBEATS=[],CKEPT=null;const CPICK=PICK;      // CBEATS, CPICK: the beats as found, and how many come before the first bar line
+const clicks=(n,hz,peak)=>Count.sound(Count.ticks({beats:BEATS,pickup:PICK},PB,FROM),n,hz,peak);      // 0.3: as loud as the click that came with the song (mixdown.py)
+const reclick=()=>{if(buf.click)buf.click=sounding(clicks(buf.click.length,buf.click.sampleRate,0.3))};
+function count_(v){
+ const was=CSET;CSET=v||Count.FOUND;
+ for(const [k,s] of [['cHalf',.5],['cAs',1],['cTwice',2]])$(k).setAttribute('aria-pressed',CSET.speed===s);
+ $('cBar').hidden=CSET.speed!==.5;
+ if(was.speed!==CSET.speed||was.later!==CSET.later){
+  const set=()=>{const c=Count.at(CBEATS,PB,CPICK,CSET);BEATS=c.beats;PICK=c.pickup;reclick()};
+  if(ctx&&dur){retimed(set);lastShown='';chordUI(pos());editor();partEditor();draw()}else set();
+ }
+ $('cPace').textContent=`${Count.pace(BEATS)} beats a minute at full speed.${CSET.speed===1?'':' The bars, chords and sheet music count with it.'}`;
+}
+function pickCount(speed,later){
+ if(!CKEPT.ready()||speed===CSET.speed&&later===CSET.later)return;
+ const v=speed===1?null:{speed,later};endTry();CKEPT.save(v);count_(v);
+}
+$('cHalf').addEventListener('click',()=>{if(CSET.speed!==.5)pickCount(.5,Count.later(CBEATS,PB,CPICK,list().map(c=>c[0]),PARTS.map(p=>p[0])))});
+$('cAs').addEventListener('click',()=>pickCount(1,false));$('cTwice').addEventListener('click',()=>pickCount(2,false));
+$('cBar').addEventListener('click',()=>{const was=CSET;pickCount(.5,!CSET.later);if(CSET!==was)$('cTold').textContent='Beat 1 moved.'});
 // chords, bar lines and sections, timed to the recording (only when chords.json was supplied)
 let CH={chords:[],bars:[],sections:[]};
 const lastAt=(arr,t)=>{let i=-1;for(let k=0;k<arr.length;k++){if(arr[k][0]<=t+0.02)i=k;else break}return i};
@@ -553,7 +580,7 @@ function chordUI(t){
  // the first chord shows a moment early; when it comes in later than that, no chord is playing yet
  const i=CH.chords[0][0]<1?Math.max(0,lastAt(CH.chords,t)):lastAt(CH.chords,t);
  const now=i>=0?CH.chords[i][1]:CE.NONE,nx=CH.chords[i+1];
- const beat=CH.bars&&CH.bars.length>1?(CH.bars[1]-CH.bars[0])/PB:beatLen();
+ const beat=came_().length>1?(came_()[1]-came_()[0])/PB:beatLen();
  const left=!nx?0:t<FROM-0.02?-1:Math.max(0,Math.ceil((nx[0]-t)/beat-0.05));      // -1: no beats to count yet
  const s=lastAt(CH.sections||[],t);
  const key=now+'|'+(nx?nx[1]:'')+'|'+left+'|'+s;if(key===lastShown)return;lastShown=key;
@@ -616,7 +643,7 @@ $('eHear').addEventListener('click',()=>{const t=Math.max(0,sel-2*beatLen());
 // the song's sections: found by the computer (sections.json), changed by hand (sections.js)
 const SP=SongParts;
 let PARTS=[],MINE=null,PARTKEPT=null,partOn=-2,psel=0,ppast=[],psure=false,pcalm=0;
-const bars_=()=>CH.bars&&CH.bars.length?CH.bars:BEATS.filter((b,k)=>isDown(k));
+const came_=()=>CSET.speed===1&&CH.bars||[],bars_=()=>came_().length?came_():BEATS.filter((b,k)=>isDown(k));      // came_: bar lines that came with the song, right only at the speed found
 function partsShow(){
  const names=SP.labels(PARTS);partOn=-2;
  $('pChips').replaceChildren(...names.map((n,i)=>{const b=document.createElement('button');b.textContent=n;b.addEventListener('click',()=>goPart(i));return b}));
@@ -894,8 +921,7 @@ function draw(){
   if(pc===TONIC){c.fillStyle=rule(.4);c.fillText(noteName(m),6,yy(m)-8)}}
  if(loopOn()){c.fillStyle=mark(.08);c.fillRect(xx(A),0,xx(B)-xx(A),h)}
  c.strokeStyle=rule(.07);
- const bars=CH.bars&&CH.bars.length?CH.bars:BEATS.filter((b,k)=>isDown(k));
- for(const b of bars){if(b<x0||b>x0+win)continue;c.beginPath();c.moveTo(xx(b),26);c.lineTo(xx(b),h);c.stroke()}
+ for(const b of bars_()){if(b<x0||b>x0+win)continue;c.beginPath();c.moveTo(xx(b),26);c.lineTo(xx(b),h);c.stroke()}
  c.font='600 17px '+col('--face');
  (CH.chords||[]).forEach(([t,n],k)=>{const nt=CH.chords[k+1]?CH.chords[k+1][0]:dur;if(nt<x0||t>x0+win)return;
   const on=t<=now&&now<nt;c.fillStyle=on?col('--acc'):`rgba(${col('--pen')},.75)`;
@@ -962,7 +988,7 @@ async function trackFiles(say){
 // the same two files at full quality, from the tracks the laptop put in his Drive (full.py, fullmix.js): fetched one at a time, and not kept here
 async function fullSource(){
  const f=await window.INAPP.full(),c=new OfflineAudioContext(2,1,f.rate);
- return{files:f.files,rate:f.rate,ids:TR.filter(t=>!t.spare).map(t=>t.id),moves:FIXES,get:f.get,decode:async b=>{const a=await c.decodeAudioData(b);return Array.from({length:a.numberOfChannels},(_,i)=>a.getChannelData(i))},room:n=>[new Float32Array(n),new Float32Array(n)]};
+ return{files:f.files,rate:f.rate,ids:TR.filter(t=>!t.spare).map(t=>t.id),moves:FIXES,get:f.get,decode:async(b,t)=>{const a=await c.decodeAudioData(b);if(t.id==='click'&&CSET.speed!==1)return[clicks(a.length,f.rate,0.5)];return Array.from({length:a.numberOfChannels},(_,i)=>a.getChannelData(i))},room:n=>[new Float32Array(n),new Float32Array(n)]};
 }
 async function fullMixFile(say){
  const speed=rate,key=semis,bend=bent()&&keeper,at=new Map(TR.map(t=>[t.id,fader(t.id)]));say('Looking in your Google Drive.');
@@ -998,7 +1024,11 @@ $('keepAll').addEventListener('click',()=>keepFile(FULL?fullTrackFiles:trackFile
 // load
 try{
  NOTES=FOUNDNOTES=await getJSON('notes.json')||{};LOOK.foundNotes?.();
- const bj=await getJSON('beats.json');if(bj){BEATS=bj.beats||[];FROM=bj.click_from||0}
+ const bj=await getJSON('beats.json');if(bj){BEATS=CBEATS=bj.beats||[];FROM=bj.click_from||0}
+ $('count').hidden=BEATS.length<3||click_<0;
+ CKEPT=saver({claude:window.claude,field:'count',name:'click speed',read:Count.read,write:v=>v,local:{get:()=>{try{return JSON.parse(localStorage.getItem(KEY+'-count'))}catch(e){return null}},set:v=>{try{localStorage.setItem(KEY+'-count',JSON.stringify(v))}catch(e){}}},
+  show:count_,say:t=>{$('cTold').textContent=/^(Saving|Saved|Kept on this device\.$)/.test(t)?'':t}});
+ if(CSET.speed===1)count_(null);
  const chj=await getJSON('chords.json');
  if(chj&&chj.chords&&chj.chords.length){CH=chj;FOUND=chj.chords}
  KEPT=saver({claude:window.claude,field:'chords',read:CE.clean,write:CE.pack,local:{get:()=>{try{return JSON.parse(localStorage.getItem(KEY+'-chords'))}catch(e){return null}},set:v=>{try{localStorage.setItem(KEY+'-chords',JSON.stringify(v))}catch(e){}}},
@@ -1031,6 +1061,7 @@ try{
   gain[t.id]=ctx.createGain();gain[t.id].gain.value=off_(t.id)?0:g(vol[ctl(t.id)]);gain[t.id].connect(master);
   got++;$('status').textContent=`Loading the parts… ${got} of ${total}`;
  }));
+ if(CSET.speed!==1)reclick();
  dur=Math.min(...real.map(t=>buf[t.id].duration));if(FIXES.length)retune();cleanUI();$('seek').max=dur;saveTxt();
  $('play').disabled=false;editor();wordsShow();$('status').textContent='Ready. Set the levels, then press Play.';ui();draw();
 }catch(e){$('status').textContent='Could not load the audio: '+e.message}

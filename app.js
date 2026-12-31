@@ -52,7 +52,7 @@
   const pass = {get: SignIn.get, drop() { drive = null; SignIn.drop(); }}, google = SignIn.load, google_ = SignIn.ready, signIn = SignIn.ask;
   const open = p => { drive = Drive({fetch: (...a) => window.fetch(...a), pass: p, put: Add.put}); };
   const mb = p => Math.round(p.files.reduce((n, f) => n + f.size, 0) / 1e6);
-  const KINDS = {chords: 'chords', sections: 'section names', lyrics: 'lyrics', fixes: 'moves', notes: 'note changes', words: 'words moved on the page', color: 'color', guitars: 'guitar choices'};
+  const KINDS = {chords: 'chords', sections: 'section names', lyrics: 'lyrics', fixes: 'moves', notes: 'note changes', words: 'words moved on the page', color: 'color', guitars: 'guitar choices', count: 'click speed'};
   // his changes, both ways; gives what there is to say about it
   const why = e => e instanceof TypeError ? 'Google Drive could not be reached' : e.message;
   async function changes(quiet) {

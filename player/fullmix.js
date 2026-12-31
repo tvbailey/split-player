@@ -24,12 +24,12 @@ const FullMix = (() => {
   // the files a mix needs: not those of tracks that are off
   const wanted = (files, ids, moves, gain) => files.filter(f => heard(f.id, ids, moves, gain, 1000, 1e9).some(s => s[2] !== 0));
 
-  // files: from the list the laptop made (full.py). get(file): its bytes. decode(bytes): a list of channels. room(n): two empty channels to add up in. say(which, of how many, bytes in all)
+  // files: from the list the laptop made (full.py). get(file): its bytes. decode(bytes, file): a list of channels. room(n): two empty channels to add up in. say(which, of how many, bytes in all)
   async function mix({files, ids, moves, gain, rate, get, decode, room, say}) {
     const need = wanted(files, ids, moves, gain), total = need.reduce((s, f) => s + f.size, 0); let out = null, n = 0;
     for (const [i, f] of need.entries()) {
       if (say) say(i + 1, need.length, total);
-      const x = await decode(await get(f)); if (!out) { n = x[0].length; out = room(n); } else if (x[0].length !== n) throw new Error('The song\u2019s full-quality tracks are not the same length.');
+      const x = await decode(await get(f), f); if (!out) { n = x[0].length; out = room(n); } else if (x[0].length !== n) throw new Error('The song\u2019s full-quality tracks are not the same length.');
       for (const [a, b, loud] of heard(f.id, ids, moves, gain, rate, n)) for (const c of [0, 1]) {
         const from = x[c % x.length], to = out[c], g = loud * f.level;
         if (typeof loud === 'function') for (let k = a; k < b; k++) to[k] += from[k] * loud(k / rate) * f.level; else if (g) for (let k = a; k < b; k++) to[k] += from[k] * g;

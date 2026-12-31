@@ -231,7 +231,7 @@ else (() => {
           el('div', 'nDo', {role: 'group', 'aria-label': 'Fix this note', hidden: true}, ...DO.map(([k, t]) => el('button', 'n-' + k, {textContent: t, onclick: () => fix(k)})))),
         $('status')),
       el('div', 'oShade', {hidden: true, onclick: () => shut(true)}),
-      sheet('tune', 'Speed, key and loop', $('speed'), $('key'), $('fret'), $('noslow'), $('setA').parentNode, $('loopTxt'), $('climb'), $('clk').parentNode,
+      sheet('tune', 'Speed, key and loop', $('speed'), $('key'), $('fret'), $('noslow'), $('setA').parentNode, $('loopTxt'), $('climb'), $('clk').parentNode, $('count'),
         el('button', 'oOrig', {className: 'item', textContent: 'Speed and key as recorded', onclick: () => { if (S.semis()) $('kNow').click(); if (S.rate() < 1) $('rate').click(); }})),
       sheet('menu', 'More', words('Change a chord', 'chord'), words('Edit sections', 'parts'), words('Clean up the separation', 'clean'), words('Export', 'save'), ...(SETS ? [words('Add to a setlist', 'sets')] : []),
         el('div', 'oSkin', {role: 'group', 'aria-label': 'The page'}, el('button', 'oDark', {textContent: 'Dark', onclick: () => skin(false)}), el('button', 'oLight', {textContent: 'Light', onclick: () => skin(true)})),
@@ -437,7 +437,7 @@ else (() => {
   // ---- sheet music, and fixing notes: one part at a time, in either picture
   const DO = [['up', 'Up'], ['down', 'Down'], ['longer', 'Longer'], ['shorter', 'Shorter'], ['after', 'Add after'], ['delete', 'Delete'], ['done', 'Leave it']];
   let how = 'lines', fixingNotes = false, part = null, picked = null, spot = null;      // picked: the note being fixed; spot: an empty place tapped, as the note that would go there
-  let read_ = false, fixes = [], past = [], keeper = null, told = '', gone = '', soloed = '', grid_ = [], sung = null;      // sung: how the song is sung, from the found notes, so one fix does not rewrite the rest
+  let read_ = false, fixes = [], past = [], keeper = null, told = '', gone = '', soloed = '', grid_ = [], sung = null, counted = null;      // sung: how the song is sung, from the found notes, so one fix does not rewrite the rest; counted: the beats it was worked out from
   const keepHow = () => { try { localStorage.setItem('split-player-notes-' + S.song.slug, how); } catch (e) {} };
   const holder = k => S.rows.find(t => S.shown(t.id) && owners(t.id).some(id => id.replace(/_clean$/, '') === k))?.id ?? k;      // the row that plays this voice
   const named = k => { const t = S.rows.find(t => t.id === k); return t ? t.name : cap(k); };
@@ -528,7 +528,7 @@ else (() => {
     const now = JSON.stringify([part, w, S.semis(), key, parts, bars, beats.length, l]); if (now === staffed) return light();
     staffed = now; const same = box.dataset.part === part, top = same ? box.scrollTop : 0; box.dataset.part = part; heads = []; bars_ = []; lit = []; litKey = '';
     const all = VOICES.filter(k => S.found()[k]?.length); if (beats.length > 2) sung ||= Staff.manner(all.map(k => S.found()[k]), beats);
-    const m = sung && Staff.part(l, beats, {per: S.perBar(), pickup: S.song.pickup || 0, how: {...sung, late: sung.late[all.indexOf(part)] ?? 0}, key, semis: S.semis()});
+    const m = sung && Staff.part(l, beats, {per: S.perBar(), pickup: S.pickup(), how: {...sung, late: sung.late[all.indexOf(part)] ?? 0}, key, semis: S.semis()});
     if (!m) { $('nPaper').replaceChildren(el('p', '', {className: 'none', textContent: beats.length > 2 ? 'No notes in this part.' : 'No beat was found in this song, so it cannot be written as sheet music.'})); return; }
     const where = k => parts.findLastIndex(p => p[0] <= m.at[k] + 0.3), rows = Staff.lines(Staff.items(m), Math.max(9, (w - 60) / 20), where); let last = null;
     const a = Staff.abc(m, rows, k => { const s = where(k), t = `${One.at(bars, m.at[k] + 0.1) + 1}${s >= 0 && s !== last ? '  ' + parts[s][2] : ''}`; last = s; return t; });
@@ -585,7 +585,7 @@ else (() => {
     const draw = () => {
       if ($('oPaper').hidden) return; if (beats.length > 2) sung ||= Staff.manner(found.map(k => S.found()[k]), beats);
       const key = S.song.key && Number.isInteger(S.song.key.tonic) ? S.song.key : {tonic: S.home(), minor: false}, keyed = One.keyName(S.chords(), S.home(), S.semis(), S.song.key), moved = S.semis(), given = all.map(k => ({id: k, name: named(k), notes: S.notes()[k], late: sung?.late[found.indexOf(k)] ?? 0}));
-      const pages = !sung ? [] : Printing.pages({how: print_.how, sung, beats, key, semis: moved, per: S.perBar(), pickup: S.song.pickup || 0, sections: parts, number: t => One.at(bars, t) + 1, words: print_.words ? words : [], moves,
+      const pages = !sung ? [] : Printing.pages({how: print_.how, sung, beats, key, semis: moved, per: S.perBar(), pickup: S.pickup(), sections: parts, number: t => One.at(bars, t) + 1, words: print_.words ? words : [], moves,
         chords: print_.chords ? S.chords().map(c => [c[0], S.named(c[1])]) : null, parts: given});
       const about = [...(keyed ? ['Key of ' + keyed] : []), ...(moved ? [`${Math.abs(moved)} half step${Math.abs(moved) === 1 ? '' : 's'} ${moved > 0 ? 'up' : 'down'} from the recording`] : []), ...(print_.chords && S.capo() ? ['Chord shapes for capo ' + S.capo()] : [])];
       if (!still) fitPaper(); page_ = Object.assign(Printing.draw($('pPages'), pages, {title: S.song.title, about}), {parts: given, sung: words}); loose = false; $('pGo').disabled = !pages.length;
@@ -654,6 +654,7 @@ else (() => {
   // the chords, the sections, the words, the key or the speed are not what they were
   L.changed = () => {
     if (!S) return;
+    if (counted !== S.beats()) { counted = S.beats(); grid_ = []; sung = null; }
     parts = S.parts(); bars = One.bars(S.bars(), length()); was.then = was.x = was.ring = was.lens = null; blocks(); edges(); chart();
     const key = One.keyName(S.chords(), S.home(), S.semis(), S.song.key), speed = Math.round(S.rate() * 100) + '%', t = $('oTune');
     const moved_ = S.semis() ? (S.semis() > 0 ? '+' : '−') + Math.abs(S.semis()) : '';
