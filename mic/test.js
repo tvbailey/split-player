@@ -1,11 +1,12 @@
-// The microphone test page: what happens to the sound when the microphone opens, and how late a recording comes in, for each way of listening.
+// The microphone test page: does the song stay where it was, and as it was, when the microphone opens: first with the phone's own, then with the one the phone picks. He answers while it plays.
 'use strict';
-const $ = id => document.getElementById(id), HZ = 32000, BPM = 100, lines = {}, order = ['device', 'microphone'], why = e => [e.name, e.message].filter(Boolean).join(': ') || String(e);
+const $ = id => document.getElementById(id), HZ = 32000, BPM = 100, lines = {}, order = ['device'], why = e => [e.name, e.message].filter(Boolean).join(': ') || String(e);
 const note = (k, v) => { lines[k] = v; if (!order.includes(k)) order.push(k); $('out').textContent = order.filter(x => lines[x]).map(x => `${x}: ${lines[x]}`).join('\n'); };
 const wait = s => new Promise(r => setTimeout(r, s * 1000)), ms = s => Math.round(s * 1000);
 note('device', navigator.userAgent + (matchMedia('(display-mode: standalone)').matches ? ', installed' : ''));
-let ctx = null, beat = null, out = null, busy = false, take = null, going = [], rate = '';
-const runs = {}, devices = async () => (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind !== 'videoinput');
+let ctx = null, beat = null, out = null, runs = 0, answer = null;
+const devices = async () => (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind !== 'videoinput');
+const named = list => list.map(d => `${d.kind === 'audiooutput' ? 'out' : 'in'} ${d.label || '(no name)'}`).join(' | ');
 
 // a made-up beat: every hit its own noise, so no two moments sound alike and the lining up cannot be a beat off
 function music(secs) {
@@ -19,76 +20,63 @@ function music(secs) {
   }
   return b;
 }
-const asked = () => ({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false, ...($('mics').value ? {deviceId: {exact: $('mics').value}} : {})}});
 async function ready() {
-  if (!ctx) { ctx = new AudioContext({sampleRate: HZ}); await ctx.audioWorklet.addModule('recorder.js'); out = ctx.createGain(); out.gain.value = 0.8; out.connect(ctx.destination); beat = music(40); note('sound engine', `${ctx.sampleRate} Hz`); }
+  if (!ctx) { ctx = new AudioContext({sampleRate: HZ}); await ctx.audioWorklet.addModule('recorder.js'); out = ctx.createGain(); out.gain.value = 0.8; out.connect(ctx.destination); beat = music(60); note('sound engine', `${ctx.sampleRate} Hz`); }
   if (ctx.state !== 'running') await ctx.resume();
 }
-const buttons = on => document.querySelectorAll('.way').forEach(b => { b.disabled = !on; });
 const now = (t, rec) => { $('now').textContent = t; $('now').classList.toggle('rec', !!rec); };
-
-// the microphones there are now: a headset connected later adds its own
-async function mics() {
-  const all = (await devices()).filter(d => d.kind === 'audioinput'), had = $('mics').value;
-  $('mics').replaceChildren(...all.map(d => new Option(d.label || 'Microphone', d.deviceId))); if (all.some(d => d.deviceId === had)) $('mics').value = had; $('pick').hidden = all.length < 2; return all;
+const size = y => Math.sqrt(y.reduce((s, v) => s + v * v, 0) / (y.length || 1));
+// how loud it is above 9 kHz beside all of it, decibels: telephone quality has next to nothing there
+async function high(y) {
+  const o = new OfflineAudioContext(1, y.length, ctx.sampleRate), b = o.createBuffer(1, y.length, ctx.sampleRate), s = o.createBufferSource(); b.copyToChannel(y, 0); s.buffer = b;
+  let n = s; for (let i = 0; i < 3; i++) { const f = o.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 9000; n.connect(f); n = f; } n.connect(o.destination); s.start();
+  const all = size(y); return all ? 20 * Math.log10(Math.max(1e-9, size((await o.startRendering()).getChannelData(0))) / all) : 0;
 }
-navigator.mediaDevices?.addEventListener?.('devicechange', () => { if (!busy && !$('allow').dataset.new) mics().catch(() => {}); });
-$('allow').dataset.new = '1';
 
-$('allow').addEventListener('click', async () => {
+// a question, answered by a tap while the beat plays
+const heard = () => new Promise(r => { $('ask').hidden = false; $('ask').scrollIntoView({block: 'nearest'}); answer = a => { answer = null; $('ask').hidden = true; r(a); }; });
+// the microphone on until he has answered, with nobody singing: what it is, what it hears of the song in the first eight seconds, and how late
+async function pass(id, opened) {
+  let st = null; const asked = performance.now();
   try {
-    const st = await navigator.mediaDevices.getUserMedia(asked()), t = st.getAudioTracks()[0], s = t.getSettings(); st.getTracks().forEach(x => x.stop());
-    const all = await mics();
-    note('microphone', `${t.label}; echo ${s.echoCancellation}, noise ${s.noiseSuppression}, level ${s.autoGainControl}, ${s.sampleRate} Hz, ${s.channelCount} ch; all: ${all.map(d => d.label).join(' | ')}`);
-    delete $('allow').dataset.new; $('sAllow').textContent = 'The microphone is allowed.'; buttons(true); now('Pick how you are listening.');
-  } catch (e) { $('sAllow').textContent = e.name === 'NotAllowedError' ? 'Chrome did not allow it. Tap the icon to the left of the address, then Permissions, and turn on Microphone.' : 'It did not work. ' + why(e); note('microphone', 'failed, ' + why(e)); }
-});
-
-async function run(way, button) {
-  if (busy) return;
-  busy = true; buttons(false); for (const q of ['qSound', 'qBack', 'hear']) $(q).hidden = true;
-  $('sHear').textContent = ''; stopHear(); let st = null, src = null; runs[way] = (runs[way] || 0) + 1; const name = `${way} #${runs[way]}`;
-  try {
-    await ready(); await mics(); now('Listen…');
-    src = ctx.createBufferSource(); src.buffer = beat; src.connect(out); const t0 = ctx.currentTime + 0.1; src.start(t0); await wait(5);
-    const asking = performance.now(); st = await navigator.mediaDevices.getUserMedia(asked());
-    const track = st.getAudioTracks()[0], open = Math.round(performance.now() - asking), pieces = []; let muted = 0, cut = 0, dry = 0, over; track.addEventListener('mute', () => muted++); track.addEventListener('ended', () => cut++);
+    st = await navigator.mediaDevices.getUserMedia(Mic.ask(id));
+    const track = st.getAudioTracks()[0], open = Math.round(performance.now() - asked), pieces = []; let muted = 0, cut = 0, dry = 0, over; track.addEventListener('mute', () => muted++); track.addEventListener('ended', () => cut++);
     const ears = new AudioWorkletNode(ctx, 'two-ears', {numberOfInputs: 2, numberOfOutputs: 1}), ended = new Promise(r => { over = r; }), hush = ctx.createGain(), mic = ctx.createMediaStreamSource(st);
     ears.port.onmessage = e => { if (e.data.done) over(); else { pieces.push(e.data); dry += e.data.dry; } };
     hush.gain.value = 0; mic.connect(ears, 0, 0); out.connect(ears, 0, 1); ears.connect(hush); hush.connect(ctx.destination);      // joined to the end, silently, so that it runs
-    now('Microphone on. Stay quiet…', true); await wait(6); now('Now clap on every click.', true); await wait(10); const there = (await devices()).map(d => `${d.kind === 'audiooutput' ? 'out' : 'in'} ${d.label || '(no name)'}`).join(' | ');
-    ears.port.postMessage(0); await Promise.race([ended, wait(1)]); const lags = [ctx.outputLatency || 0, ctx.baseLatency || 0], s = track.getSettings();
-    out.disconnect(ears); mic.disconnect(); ears.disconnect(); hush.disconnect(); st.getTracks().forEach(x => x.stop()); st = null;
-    now('Microphone off. Keep listening…'); await wait(4); src.stop();
-    const j = Take.joined(pieces), l = Take.late(j.song, j.mic, ctx.sampleRate), sure = l.sure >= Take.ENOUGH, loud = j.mic.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
-    const r = ctx.sampleRate, still = j.mic.slice(0, Math.round(5.5 * r)), size = Math.sqrt(still.reduce((s, v) => s + v * v, 0) / still.length), out_ = sure ? Take.ghost(j.song.subarray(0, still.length), Take.moved(still, l.late, r).subarray(0, Math.round(4.6 * r)), r) : 0;      // the quiet part: nothing in it but the song
-    take = {name, mic: j.mic, at: j.at / ctx.sampleRate - t0, late: sure ? l.late : lags[0] + lags[1], nudge: 0, answers: []};
-    take.said = `${sure ? `overheard, ${ms(l.late)} ms late` : 'not overheard'} (sure ${l.sure.toFixed(1)}); browser says ${ms(lags[0])} + ${ms(lags[1])} ms; mic "${track.label}", ${s.sampleRate} Hz, opened in ${open} ms; song alone ${size.toFixed(4)}, loudest ${loud.toFixed(3)}; song could be cut by ${out_.toFixed(1)} dB; ${j.holes} holes, ${j.lost} lost, ${dry} dry, muted ${muted}, cut off ${cut}; ${there}`;
-    tell(); now('Two quick questions.'); $('qSound').hidden = false; button.classList.add('done');
-  } catch (e) {
-    now('That did not work. ' + why(e)); note(name, 'failed, ' + why(e));
-    if (st) st.getTracks().forEach(x => x.stop()); if (src) try { src.stop(); } catch (x) {}
-  }
-  busy = false; buttons(true);
+    opened(); const said = (await wait(3), heard()); await wait(5); const there = named(await devices()), lags = [ctx.outputLatency || 0, ctx.baseLatency || 0], s = track.getSettings();
+    ears.port.postMessage(0); await Promise.race([ended, wait(1)]); out.disconnect(ears); mic.disconnect(); ears.disconnect(); hush.disconnect(); const hears = await said; st.getTracks().forEach(x => x.stop()); st = null;
+    return {hears, j: Take.joined(pieces), label: track.label, s, open, muted, cut, dry, there, lags};
+  } finally { if (st) st.getTracks().forEach(x => x.stop()); }
 }
-const tell = () => note(take.name, [take.said, ...take.answers].join('; '));
-const listen = () => { $('qSound').hidden = $('qBack').hidden = true; $('hear').hidden = false; now('Now listen to yourself.'); };
-document.querySelectorAll('.way').forEach(b => b.addEventListener('click', () => run(b.dataset.way, b)));
-document.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => { take.answers.push('sound ' + b.dataset.a); tell(); if (b.dataset.a === 'stayed the same') listen(); else { $('qSound').hidden = true; $('qBack').hidden = false; } }));
-document.querySelectorAll('[data-b]').forEach(b => b.addEventListener('click', () => { take.answers.push(b.dataset.b); tell(); listen(); }));
+async function told(p) {
+  const r = ctx.sampleRate, y = p.j.mic.slice(Math.round(1.5 * r)), song = p.j.song.slice(Math.round(1.5 * r)), l = Take.late(song, y, r), sure = l.sure >= Take.ENOUGH;      // the first moments are left out: the sound may be moving
+  const cut = sure ? Take.ghost(song, Take.moved(y, l.late, r).subarray(0, y.length - Math.round(0.9 * r)), r) : 0;
+  return `mic "${p.label}", ${p.s.sampleRate} Hz, cleaning ${[p.s.echoCancellation, p.s.noiseSuppression, p.s.autoGainControl].join('/')}, above 9 kHz ${(await high(y)).toFixed(0)} dB; ${sure ? `overheard, ${ms(l.late)} ms late` : 'not overheard'} (sure ${l.sure.toFixed(1)}), loudness ${size(y).toFixed(4)}, could be cut by ${cut.toFixed(1)} dB; browser says ${ms(p.lags[0])} + ${ms(p.lags[1])} ms; opened in ${p.open} ms; ${p.j.holes} holes, ${p.j.lost} lost, ${p.dry} dry, muted ${p.muted}, cut off ${p.cut}; ${p.there}`;
+}
 
-function stopHear() { going.forEach(s => { try { s.stop(); } catch (e) {} }); going = []; }
-async function hear() {
-  stopHear(); await ready();
-  const y = Take.moved(take.mic, take.late + take.nudge, ctx.sampleRate), b = ctx.createBuffer(1, y.length, ctx.sampleRate); b.copyToChannel(y, 0);
-  const top = y.reduce((m, v) => Math.max(m, Math.abs(v)), 1e-4), mine = ctx.createBufferSource(), song = ctx.createBufferSource(), g = ctx.createGain(), low = ctx.createGain(), at = ctx.currentTime + 0.1;
-  mine.buffer = b; song.buffer = beat; g.gain.value = Math.min(30, 0.8 / top); low.gain.value = 0.5;
-  mine.connect(g); g.connect(out); song.connect(low); low.connect(out); mine.start(at); song.start(at, Math.max(0, take.at), y.length / ctx.sampleRate); going = [mine, song];
+async function run() {
+  $('start').disabled = $('copy').disabled = true; $('sCopy').textContent = ''; const name = `#${++runs}`; let src = null;
+  try {
+    await ready(); let first = '';
+    if (!(await devices()).some(d => d.kind === 'audioinput' && d.label)) { (await navigator.mediaDevices.getUserMedia(Mic.ask(null))).getTracks().forEach(t => t.stop()); first = ', just after Chrome asked'; now('Thank you. The beat starts in a few seconds…'); await wait(8); }      // the names show only once it is allowed; then time for the speaker to settle
+    const list = await devices(), own = Mic.own(list), two = [...(own ? [["the phone's own", own.id]] : []), ['the one the phone picks', null]];      // the phone's own first: that is the question, and the other may spoil the sound for a while
+    note(name + ' microphones', (own ? '' : "the phone's own could not be told apart: ") + named(list) + first);
+    src = ctx.createBufferSource(); src.buffer = beat; src.loop = true; src.connect(out); src.start(); now('The microphone is off. This is how it should sound.'); await wait(7);
+    for (const [i, [what, id]] of two.entries()) {
+      const k = `${name} ${what}`, on = two.length > 1 ? `Microphone ${i + 1} of 2 is on.` : 'The microphone is on.';
+      try { const p = await pass(id, () => now(on + ' Listen…', true)); note(k, `HEARD ${p.hears}; ${await told(p)}`); }
+      catch (e) { now('That one did not open. Listen…'); await wait(2); note(k, `HEARD ${await heard()}; failed, ${why(e)}`); }
+      now('The microphone is off again. Listen…'); await wait(4); note(k + ', off again', 'HEARD ' + await heard());
+    }
+    now('Done. Tap Copy results below.');
+  } catch (e) {
+    now(e.name === 'NotAllowedError' ? 'Chrome did not allow the microphone. Tap the icon to the left of the address, then Permissions, and turn on Microphone.' : 'That did not work. Copy the results below and paste them to me.');
+    note(name, 'failed, ' + why(e));
+  }
+  if (src) try { src.stop(); } catch (e) {}
+  $('start').textContent = 'Start again'; $('start').disabled = $('copy').disabled = false;
 }
-const nudged = by => { take.nudge += by; const n = ms(take.nudge); $('sHear').textContent = n ? `Moved ${Math.abs(n)} thousandths of a second ${n > 0 ? 'earlier' : 'later'}.` : 'Back where it started.'; hear(); };
-$('again').addEventListener('click', hear); $('early').addEventListener('click', () => nudged(0.02)); $('later').addEventListener('click', () => nudged(-0.02));
-$('good').addEventListener('click', () => {
-  stopHear(); take.answers = take.answers.filter(a => !a.startsWith('his ear')); take.answers.push(`his ear moved it ${ms(take.nudge)} ms earlier`); tell();
-  $('sHear').textContent = 'Saved.'; now('Pick another way of listening, or go on to step 3.');
-});
+$('start').addEventListener('click', run);
+document.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => { if (answer) answer(b.dataset.a); }));
 $('copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('out').textContent); $('sCopy').textContent = 'Copied. Paste it in our chat.'; } catch (e) { $('sCopy').textContent = 'Copying did not work. Press and hold the text below to copy it.'; } });
